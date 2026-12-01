@@ -10,8 +10,8 @@ Keep the targets here in step with the Makefile's.
     .\make release-tag BUMP=patch
 
 As with make, arguments are targets, run in order, and NAME=value settings, which
-also come from environment variables of the same name. Everything after `run` is
-passed to orb.
+also come from environment variables of the same name; any other NAME=value is set
+in the commands' environment. Everything after `run` is passed to orb.
 #>
 
 Set-StrictMode -Version Latest
@@ -50,18 +50,24 @@ function Format-Arg([string]$Value) {
     return $Value
 }
 
-# Echo a command, as make does, then run it, failing the target if it fails.
-function Invoke-Step {
+# Run a tool, failing the target if it is missing or fails. The exit code says
+# whether it failed: Windows PowerShell would make a redirected stderr line fatal
+# under 'Stop'.
+function Invoke-Tool {
     param([string]$Command, [string[]]$Arguments = @())
-    Write-Host (@($Command) + @($Arguments | ForEach-Object { Format-Arg $_ }) -join ' ')
     if (-not (Get-Command $Command -ErrorAction SilentlyContinue)) {
         throw [TaskFailure]::new("$Command not found: install it, or add it to PATH")
     }
-    # The exit code says whether it failed: Windows PowerShell would make a
-    # redirected stderr line fatal under 'Stop'.
     $ErrorActionPreference = 'Continue'
     & $Command @Arguments
     if ($LASTEXITCODE -ne 0) { throw [TaskFailure]::new("$Command exited with code $LASTEXITCODE") }
+}
+
+# Echo a command, as make does, then run it.
+function Invoke-Step {
+    param([string]$Command, [string[]]$Arguments = @())
+    Write-Host (@($Command) + @($Arguments | ForEach-Object { Format-Arg $_ }) -join ' ')
+    Invoke-Tool $Command $Arguments
 }
 
 # scripts\build.ps1 holds what a build is, as scripts/build.sh does for the Makefile.
@@ -75,7 +81,7 @@ function Invoke-Build([switch]$Install) {
 function Get-Bin {
     if ($Vars.BIN) { return $Vars.BIN }
     if ($env:OUTPUT) { return $env:OUTPUT }
-    return Join-Path 'bin' "orb$(& go env GOEXE)"
+    return Join-Path 'bin' "orb$(Invoke-Tool go @('env', 'GOEXE'))"
 }
 
 # Split ARGS as a shell would: a word runs until unquoted whitespace, its quotes
@@ -91,6 +97,11 @@ function Split-Words([string]$Text) {
             else { $p.Groups[3].Value }
         }
         -join @($pieces)
+    }
+    # A quote left unmatched is an error, as in a shell, not a word split in two.
+    if ([regex]::Replace($Text, '(?:"[^"]*"|''[^'']*''|[^\s"''])+', '').Trim()) {
+        [Console]::Error.WriteLine("make: ARGS has an unmatched quote.")
+        exit 2
     }
     return @($words)
 }
@@ -126,6 +137,7 @@ function Show-Help {
     foreach ($name in $Settings.Keys) {
         Write-Host ('  {0} {1}' -f (Format-Color 36 $name.PadRight(20)), $Settings[$name])
     }
+    Write-Host '  Any other NAME=value is set in the environment of the commands run.'
 }
 
 Add-Target 'General' 'help' 'Show this help.' -Action { Show-Help }
@@ -161,7 +173,7 @@ Add-Target 'Run' 'version' 'Build, then print the version stamped in.' -Deps 'bu
 Add-Target 'Test and check' 'check' "Run what CI runs: gofmt, go vet, the tests and the race tests." -Deps 'lint', 'test', 'test-race'
 Add-Target 'Test and check' 'test' 'Run the Go tests, including the architecture rules.' -Action { Invoke-Step go @('test', './...') }
 Add-Target 'Test and check' 'test-race' 'Run the Go tests with the race detector (needs gcc).' -Action {
-    if ((& go env CGO_ENABLED) -ne '1') {
+    if ((Invoke-Tool go @('env', 'CGO_ENABLED')) -ne '1') {
         throw [TaskFailure]::new(("The race detector needs cgo, and so a C compiler (gcc) on PATH. " +
             "Install one, e.g. ``winget install BrechtSanders.WinLibs.POSIX.UCRT`` or MSYS2's mingw-w64 gcc, " +
             "and open a new terminal. ``.\make test`` runs the tests without it."))
@@ -170,8 +182,7 @@ Add-Target 'Test and check' 'test-race' 'Run the Go tests with the race detector
 }
 Add-Target 'Test and check' 'lint' "Check gofmt and run go vet (what CI's lint step runs)." -Deps 'vet' -Action {
     Write-Host 'gofmt -l .'
-    $unformatted = @(& gofmt -l .)
-    if ($LASTEXITCODE -ne 0) { throw [TaskFailure]::new("gofmt exited with code $LASTEXITCODE") }
+    $unformatted = @(Invoke-Tool gofmt @('-l', '.'))
     if ($unformatted.Count -gt 0) {
         Write-Host 'gofmt needed:'
         $unformatted | ForEach-Object { Write-Host $_ }
@@ -194,8 +205,10 @@ Add-Target 'Release' 'release-snapshot' 'Build every release archive locally int
 
 # Parse the command line: targets, NAME=value settings, and, after run, orb's
 # arguments, among which only a setting's exact NAME=value is still a setting.
+# Any other NAME=value goes into the commands' environment, as make does.
 $goals = [Collections.Generic.List[string]]::new()
 $runArgs = [Collections.Generic.List[string]]::new()
+$extraEnv = [ordered]@{}
 $afterRun = $false
 foreach ($arg in @($args | ForEach-Object { [string]$_ })) {
     $isSetting = $arg -cmatch '^([A-Z_][A-Z0-9_]*)=(.*)$' -and $Settings.Contains($Matches[1])
@@ -205,9 +218,8 @@ foreach ($arg in @($args | ForEach-Object { [string]$_ })) {
     elseif ($afterRun) {
         $runArgs.Add($arg)
     }
-    elseif ($arg -match '^[A-Za-z_][A-Za-z0-9_]*=') {
-        [Console]::Error.WriteLine("make: unknown setting $arg. Run .\make help to list them.")
-        exit 2
+    elseif ($arg -match '^([A-Za-z_][A-Za-z0-9_]*)=(.*)$') {
+        $extraEnv[$Matches[1]] = $Matches[2]
     }
     elseif (-not $Targets.Contains($arg)) {
         [Console]::Error.WriteLine("make: no target $arg. Run .\make help to list them.")
@@ -233,15 +245,15 @@ function Invoke-Target([string]$Name) {
 
 # Run from PowerShell rather than make.cmd, the script shares the caller's session:
 # its location and environment are put back afterwards.
-$stamps = 'VERSION', 'COMMIT', 'DATE'
+# build.ps1 reads VERSION, COMMIT and DATE from the environment, as build.sh does.
+foreach ($name in 'VERSION', 'COMMIT', 'DATE') {
+    if ($Vars[$name]) { $extraEnv[$name] = $Vars[$name] }
+}
 $savedEnv = @{}
-foreach ($name in $stamps) { $savedEnv[$name] = [Environment]::GetEnvironmentVariable($name) }
+foreach ($name in $extraEnv.Keys) { $savedEnv[$name] = [Environment]::GetEnvironmentVariable($name) }
 Push-Location $RootDir
 try {
-    # build.ps1 reads these from the environment, as build.sh does.
-    foreach ($name in $stamps) {
-        if ($Vars[$name]) { [Environment]::SetEnvironmentVariable($name, $Vars[$name]) }
-    }
+    foreach ($name in $extraEnv.Keys) { [Environment]::SetEnvironmentVariable($name, $extraEnv[$name]) }
     foreach ($goal in $goals) { Invoke-Target $goal }
 }
 catch [TaskFailure] {
@@ -250,6 +262,6 @@ catch [TaskFailure] {
 }
 finally {
     Pop-Location
-    foreach ($name in $stamps) { [Environment]::SetEnvironmentVariable($name, $savedEnv[$name]) }
+    foreach ($name in $savedEnv.Keys) { [Environment]::SetEnvironmentVariable($name, $savedEnv[$name]) }
 }
 exit 0
