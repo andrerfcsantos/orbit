@@ -282,12 +282,15 @@ puzzle:
 - With neither, it's today's puzzle, while the event runs. Outside it, give the day.
 - With `--day` alone, the year is the latest event's to have started: this year's
   in December, last year's from January to November.
-- With `--year` alone, give the day too.
+- With `--year` alone, it's today's puzzle if that year's event is running. For
+  any other year, give the day too.
 
 Advent of Code has run since 2015: from December 1 to 25 until 2024, and from
 December 1 to 12 since 2025. Puzzles unlock at midnight US Eastern time (05:00
 UTC), so "today" is the day in New York. orb refuses a puzzle that doesn't exist or
 hasn't unlocked yet without asking Advent of Code.
+Advent of Code answers with an error page when your clock is a little ahead of
+its clock, and orb says so.
 
 Inputs differ for each user, so orb downloads yours with the session cookie of
 your Advent of Code login: copy the `session` cookie from your browser once you're
@@ -300,7 +303,8 @@ logged in. Give it in one of these ways, highest precedence first:
 
 The session is a secret, so it has no flag, and `orb config` prints it masked. When
 Advent of Code refuses it, it has usually expired: log in again and copy the new
-one.
+one. `orb config aoc.session ""` clears a saved session, after which
+`AOC_SESSION` is used again.
 
 | Key | Flag | Default |
 | --- | --- | --- |
@@ -310,7 +314,7 @@ one.
 
 `aoc.year` in a local config file (`./.orbit/config/config.yaml`) suits a
 directory of solutions for one event: `orb aoc input --day 3` there downloads that
-event's day 3. `--output` says what one invocation does, so it is a flag alone.
+event's day 3, and `orb aoc input` downloads today's puzzle while that event runs. `--output` says what one invocation does, so it is a flag alone.
 
 ## Logging
 

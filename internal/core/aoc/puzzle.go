@@ -72,19 +72,20 @@ func invalid(format string, args ...any) error {
 }
 
 // Resolve names the puzzle a year and day ask for, at now. A zero year is the
-// current event's, and a zero day too is today's puzzle. A puzzle that does not
-// exist or has not unlocked yet is an InvalidError.
+// current event's. A zero day is today's puzzle, when the year is zero or
+// today's. A puzzle that does not exist or has not unlocked yet is an
+// InvalidError.
 func Resolve(year, day int, now time.Time) (Puzzle, error) {
 	if day == 0 {
-		if year != 0 {
+		today, ok := Today(now)
+		switch {
+		case ok && (year == 0 || year == today.Year):
+			return today, nil
+		case year != 0:
 			return Puzzle{}, invalid("give the day of the puzzle too")
 		}
-		today, ok := Today(now)
-		if !ok {
-			return Puzzle{}, invalid("there is no Advent of Code puzzle today: give the day, and the year " +
-				"for an event before last December's")
-		}
-		return today, nil
+		return Puzzle{}, invalid("there is no Advent of Code puzzle today: give the day, and the year "+
+			"for an event before %d", CurrentYear(now))
 	}
 	if year == 0 {
 		year = CurrentYear(now)

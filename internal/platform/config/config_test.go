@@ -579,6 +579,19 @@ func TestFallbackEnvRanksBelowOrbitsOwnSources(t *testing.T) {
 	if got := m.GetString(def.Key); got != "ours" {
 		t.Fatalf("with orbit's variable: %q, want it", got)
 	}
+
+	// Empty, as `orb config <key> ""` and an empty variable leave it, is unset.
+	t.Setenv(prefix+"_TOOL_SESSION", "")
+	if err := os.WriteFile(local, []byte("tool:\n  session: \"\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	m = newManager()
+	if err := m.Init(); err != nil {
+		t.Fatal(err)
+	}
+	if got := m.GetString(def.Key); got != "theirs" {
+		t.Fatalf("with orbit's settings empty: %q, want the fallback", got)
+	}
 }
 
 // A credential on a command line lands in shell history and the process list.

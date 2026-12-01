@@ -148,17 +148,6 @@ func (m *Manager) Init() error {
 		}
 	}
 
-	// A fallback variable sits in the defaults layer: below the config files,
-	// above the declared default.
-	for _, def := range m.allKeyDefs() {
-		if def.FallbackEnv == "" {
-			continue
-		}
-		if value, ok := os.LookupEnv(def.FallbackEnv); ok && value != "" {
-			m.v.SetDefault(def.Key, value)
-		}
-	}
-
 	m.v.SetEnvPrefix(m.envPrefix)
 	m.v.SetEnvKeyReplacer(envKeyReplacer)
 	m.v.AutomaticEnv()
@@ -181,7 +170,29 @@ func (m *Manager) Init() error {
 		m.loadedFiles = append(m.loadedFiles, path)
 	}
 
+	m.applyFallbacks()
 	return nil
+}
+
+// applyFallbacks puts each key's fallback variable in the defaults layer: below
+// the config files, above the declared default. A flagless key left empty in a
+// config file, as `orb config <key> ""` leaves it, falls back too, as one left
+// empty in its ORBIT_* variable does. That takes viper's override layer, which
+// would outrank a flag, hence flagless keys alone.
+func (m *Manager) applyFallbacks() {
+	for _, def := range m.allKeyDefs() {
+		if def.FallbackEnv == "" {
+			continue
+		}
+		value, ok := os.LookupEnv(def.FallbackEnv)
+		if !ok || value == "" {
+			continue
+		}
+		m.v.SetDefault(def.Key, value)
+		if def.FlagName == "" && m.v.InConfig(def.Key) && m.v.GetString(def.Key) == "" {
+			m.v.Set(def.Key, value)
+		}
+	}
 }
 
 // ConfigFilePaths returns every path consulted for configuration, in ascending

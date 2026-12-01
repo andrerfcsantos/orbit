@@ -22,8 +22,9 @@ import (
 )
 
 const puzzleHelp = `--day and --year name the puzzle. With neither, it is today's, while the event
-runs. With --day alone, the year is that of the latest event to have started:
-this year's in December, last year's before then. Advent of Code has run since
+runs, and so with --year alone when it is this event's. With --day alone, the
+year is that of the latest event to have started: this year's in December, last
+year's before then. Advent of Code has run since
 2015: from December 1 to 25 until 2024, and to December 12 since 2025. Puzzles
 unlock at midnight US Eastern time.`
 
@@ -31,6 +32,9 @@ const sessionHelp = `The input is your own, so orb downloads it as you: with the
 your Advent of Code login. Copy it from your browser, and export it as
 ORBIT_AOC_SESSION, or set aoc.session in a config file. AOC_SESSION, which other
 Advent of Code tools read, is used when neither is set.`
+
+// baseURL is where inputs are downloaded from. Tests point it at a local server.
+var baseURL = platformaoc.BaseURL
 
 // New builds the `aoc` command group.
 func New(provider app.RuntimeProvider, manager *platformconfig.Manager) *cobra.Command {
@@ -86,6 +90,7 @@ func newInput(provider app.RuntimeProvider) *cobra.Command {
 			session := runtime.Config.GetString(platformconfig.KeyAOCSession)
 
 			service := appaoc.Service{Inputs: platformaoc.Client{
+				BaseURL:   baseURL,
 				Session:   session,
 				UserAgent: userAgent(runtime),
 			}}
@@ -135,16 +140,26 @@ func failure(err error) error {
 	return exit.Fail(err)
 }
 
+// save writes the input to path. Its errors name --output rather than the path,
+// which is an argument, and so is not recorded on the canonical entry.
 func save(path string, data []byte) error {
 	if dir := filepath.Dir(path); dir != "." {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return fmt.Errorf("creating the directory for the input: %w", err)
+			return fmt.Errorf("creating the directory of --output: %w", withoutPath(err))
 		}
 	}
 	if err := os.WriteFile(path, data, 0o644); err != nil {
-		return fmt.Errorf("saving the input: %w", err)
+		return fmt.Errorf("saving the input to --output: %w", withoutPath(err))
 	}
 	return nil
+}
+
+func withoutPath(err error) error {
+	var pathErr *os.PathError
+	if errors.As(err, &pathErr) {
+		return pathErr.Err
+	}
+	return err
 }
 
 // userAgent names orb, as Advent of Code asks of automated tools.

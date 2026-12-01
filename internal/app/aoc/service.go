@@ -58,7 +58,7 @@ func (s Service) Input(ctx context.Context, year, day int) (Input, error) {
 
 	data, err := s.Inputs.Input(ctx, puzzle.Year, puzzle.Day)
 	if err != nil {
-		return Input{}, explain(ctx, puzzle, err)
+		return Input{}, explain(ctx, puzzle, s.now(), err)
 	}
 	logging.AddFields(ctx, zap.Int("aoc.input.bytes", len(data)))
 	logging.Summarize(ctx, fmt.Sprintf("downloaded the input of %s, %d bytes", puzzle, len(data)))
@@ -66,16 +66,24 @@ func (s Service) Input(ctx context.Context, year, day int) (Input, error) {
 }
 
 // explain says what a failed download means for the user.
-func explain(ctx context.Context, puzzle core.Puzzle, err error) error {
+func explain(ctx context.Context, puzzle core.Puzzle, now time.Time, err error) error {
 	var status *platformaoc.StatusError
 	if errors.As(err, &status) {
 		logging.AddFields(ctx, zap.Int("aoc.http.status", status.Code))
-		switch {
-		case status.Code == 400 || status.Code == 401 || status.Code == 403 || status.Code == 500:
-			// A missing, malformed or expired session is a 400, and at times a 500.
+		switch status.Code {
+		case 400, 401, 403:
 			return fmt.Errorf("Advent of Code refused the session (%w): it may have expired. "+
 				"Log in at adventofcode.com and copy the session cookie again", err)
-		case status.Code == 404:
+		case 500:
+			// An expired session is at times a 500, as is an outage.
+			return fmt.Errorf("Advent of Code failed (%w): the session may have expired, "+
+				"or the site may be down. If it persists, log in at adventofcode.com and copy "+
+				"the session cookie again", err)
+		case 404:
+			if now.Sub(puzzle.Unlocks()) < time.Minute {
+				return fmt.Errorf("Advent of Code has no input for %s yet (%w): it unlocks at "+
+					"midnight US Eastern by Advent of Code's clock, which may be behind this one", puzzle, err)
+			}
 			return fmt.Errorf("Advent of Code has no input for %s (%w)", puzzle, err)
 		}
 		return fmt.Errorf("downloading the input of %s: %w", puzzle, err)
