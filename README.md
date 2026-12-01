@@ -289,8 +289,8 @@ Advent of Code has run since 2015: from December 1 to 25 until 2024, and from
 December 1 to 12 since 2025. Puzzles unlock at midnight US Eastern time (05:00
 UTC), so "today" is the day in New York. orb refuses a puzzle that doesn't exist or
 hasn't unlocked yet without asking Advent of Code.
-Advent of Code answers with an error page when your clock is a little ahead of
-its clock, and orb says so.
+If your clock runs a little ahead of Advent of Code's, a puzzle can look unlocked
+to orb before the site has it; orb says so when that happens.
 
 Inputs differ for each user, so orb downloads yours with the session cookie of
 your Advent of Code login: copy the `session` cookie from your browser once you're

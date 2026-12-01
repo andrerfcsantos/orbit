@@ -50,7 +50,7 @@ func (s Service) Input(ctx context.Context, year, day int) (Input, error) {
 	logging.AddFields(ctx,
 		zap.Int("aoc.year", puzzle.Year),
 		zap.Int("aoc.day", puzzle.Day),
-		zap.Bool("aoc.today", year == 0 && day == 0),
+		zap.Bool("aoc.today", day == 0),
 	)
 	if s.Inputs == nil {
 		return Input{}, errors.New("no client to download the input with")

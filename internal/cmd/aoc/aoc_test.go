@@ -139,6 +139,16 @@ func TestInputFallsBackToAOCSession(t *testing.T) {
 	}
 }
 
+func TestInputPrefersOrbitsSessionToAOCSession(t *testing.T) {
+	t.Setenv("ORBIT_AOC_SESSION", session)
+	t.Setenv("AOC_SESSION", "someone-elses")
+	server(t, http.StatusOK, "input\n")
+
+	if got := run(t, "aoc", "input", "--year", "2020", "--day", "1"); got.err != nil || got.stdout != "input\n" {
+		t.Fatalf("stdout %q, err %v", got.stdout, got.err)
+	}
+}
+
 func TestInputSavesToTheOutputFile(t *testing.T) {
 	t.Setenv("ORBIT_AOC_SESSION", session)
 	server(t, http.StatusOK, "input\n")

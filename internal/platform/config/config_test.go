@@ -592,6 +592,44 @@ func TestFallbackEnvRanksBelowOrbitsOwnSources(t *testing.T) {
 	if got := m.GetString(def.Key); got != "theirs" {
 		t.Fatalf("with orbit's settings empty: %q, want the fallback", got)
 	}
+
+	// Orbit's variable, set before Init, still outranks the fallback.
+	t.Setenv(prefix+"_TOOL_SESSION", "ours")
+	m = newManager()
+	if err := m.Init(); err != nil {
+		t.Fatal(err)
+	}
+	if got := m.GetString(def.Key); got != "ours" {
+		t.Fatalf("with orbit's variable and an empty file: %q, want orbit's", got)
+	}
+}
+
+// An empty value in a higher config file does not hide a lower file's value.
+func TestAnEmptyValueInAFileDoesNotHideALowerFile(t *testing.T) {
+	def := KeyDef{Key: "tool.session", Default: "", Owner: "test", Secret: true, FallbackEnv: "ORBITHIDE_OTHER_SESSION"}
+	t.Setenv("ORBITHIDE_OTHER_SESSION", "theirs")
+	t.Chdir(t.TempDir())
+	userDir := t.TempDir()
+	m := New("orbit-test", WithEnvPrefix("ORBITHIDE"), WithUserConfigDir(userDir), WithCatalog(NewCatalog(def)))
+	m.RegisterKeys(&cobra.Command{Use: "tool"}, def)
+
+	if err := os.WriteFile(m.UserConfigFile(), []byte("tool:\n  session: users\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	paths := m.ConfigFilePaths()
+	local := paths[len(paths)-1]
+	if err := os.MkdirAll(filepath.Dir(local), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(local, []byte("tool:\n  session: \"\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Init(); err != nil {
+		t.Fatal(err)
+	}
+	if got := m.GetString(def.Key); got != "users" {
+		t.Fatalf("got %q, want the user file's", got)
+	}
 }
 
 // A credential on a command line lands in shell history and the process list.

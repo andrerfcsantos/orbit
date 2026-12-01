@@ -123,8 +123,9 @@ rules for one:
   other tools already read, such as `AOC_SESSION`. It supplies the key only when no
   flag, `ORBIT_*` variable or config file does, ranking above the default alone, so
   a setting made for orbit always wins over one made for them. For a flagless key,
-  an empty value in a config file counts as unset, as an empty variable does, so
-  `orb config <key> ""` hands the key back to its fallback.
+  an empty value in a config file counts as unset, as an empty variable does: a
+  lower file's value is used, or else the fallback. So `orb config <key> ""` hands
+  the key back to its fallback.
 - `orb config` is CLI-only. Should orbit grow an API, `internal/app/config` and the
   config manager (and `app.Runtime`, which carries it) must stay out of its reach.
 

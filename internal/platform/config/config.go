@@ -175,24 +175,49 @@ func (m *Manager) Init() error {
 }
 
 // applyFallbacks puts each key's fallback variable in the defaults layer: below
-// the config files, above the declared default. A flagless key left empty in a
-// config file, as `orb config <key> ""` leaves it, falls back too, as one left
-// empty in its ORBIT_* variable does. That takes viper's override layer, which
-// would outrank a flag, hence flagless keys alone.
+// the config files, above the declared default.
+//
+// For a flagless key, an empty value in a config file, as `orb config <key> ""`
+// leaves it, counts as unset, as an empty ORBIT_* variable does: a lower file's
+// value is used, or else the fallback. That takes viper's override layer, which
+// would outrank a flag, hence flagless keys alone. An ORBIT_* variable that is
+// set already shows in GetString, so it is never overridden.
 func (m *Manager) applyFallbacks() {
 	for _, def := range m.allKeyDefs() {
 		if def.FallbackEnv == "" {
 			continue
 		}
-		value, ok := os.LookupEnv(def.FallbackEnv)
-		if !ok || value == "" {
+		fallback := os.Getenv(def.FallbackEnv)
+		if fallback != "" {
+			m.v.SetDefault(def.Key, fallback)
+		}
+		if def.FlagName != "" || !m.v.InConfig(def.Key) || m.v.GetString(def.Key) != "" {
 			continue
 		}
-		m.v.SetDefault(def.Key, value)
-		if def.FlagName == "" && m.v.InConfig(def.Key) && m.v.GetString(def.Key) == "" {
+		value := m.fileValue(def.Key)
+		if value == "" {
+			value = fallback
+		}
+		if value != "" {
 			m.v.Set(def.Key, value)
 		}
 	}
+}
+
+// fileValue returns the value the highest-precedence loaded file gives key that
+// is not empty, or "".
+func (m *Manager) fileValue(key string) string {
+	for i := len(m.loadedFiles) - 1; i >= 0; i-- {
+		file := viper.New()
+		file.SetConfigFile(m.loadedFiles[i])
+		if err := file.ReadInConfig(); err != nil {
+			continue
+		}
+		if value := file.GetString(key); value != "" {
+			return value
+		}
+	}
+	return ""
 }
 
 // ConfigFilePaths returns every path consulted for configuration, in ascending
