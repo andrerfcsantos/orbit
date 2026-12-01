@@ -91,12 +91,9 @@ const secretMask = "••••••"
 // config file whose definitions are not loaded -- without this, a key would be
 // masked or not depending on which command was invoked.
 func display(service appconfig.Service, key string, value any, allowEmptyNote bool) string {
-	// A parent key reads as a map of its children, secrets among them.
-	if children, ok := value.(map[string]any); ok {
-		return fmt.Sprintf("%v", masked(service, key, children))
-	}
 	if !isSecret(service, key) {
-		return fmt.Sprintf("%v", value)
+		// A parent key reads as a map of its children, secrets among them.
+		return fmt.Sprintf("%v", masked(service, key, value))
 	}
 	if allowEmptyNote && fmt.Sprintf("%v", value) == "" {
 		return "(not set)"
@@ -104,20 +101,28 @@ func display(service appconfig.Service, key string, value any, allowEmptyNote bo
 	return secretMask
 }
 
-// masked copies the children of key, masking each that is secret.
-func masked(service appconfig.Service, key string, children map[string]any) map[string]any {
-	out := make(map[string]any, len(children))
-	for name, value := range children {
-		child := key + "." + name
-		if nested, ok := value.(map[string]any); ok {
-			out[name] = masked(service, child, nested)
-		} else if isSecret(service, child) {
-			out[name] = secretMask
-		} else {
-			out[name] = value
+// masked copies the value of key, masking each child within it that is secret,
+// in maps and in lists of them.
+func masked(service appconfig.Service, key string, value any) any {
+	switch value := value.(type) {
+	case map[string]any:
+		out := make(map[string]any, len(value))
+		for name, child := range value {
+			if path := key + "." + name; isSecret(service, path) {
+				out[name] = secretMask
+			} else {
+				out[name] = masked(service, path, child)
+			}
 		}
+		return out
+	case []any:
+		out := make([]any, len(value))
+		for i, item := range value {
+			out[i] = masked(service, key, item)
+		}
+		return out
 	}
-	return out
+	return value
 }
 
 // secretWithin returns the secret the catalog declares that key is, or that it

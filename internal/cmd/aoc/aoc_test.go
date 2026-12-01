@@ -284,3 +284,17 @@ func TestInputReadsADayFlagInBaseTen(t *testing.T) {
 		}
 	}
 }
+
+func TestInputTreatsABlankSessionAsNone(t *testing.T) {
+	requests := server(t, http.StatusOK, "input\n")
+	for _, blank := range []string{"  ", "session=", " session= "} {
+		t.Setenv("ORBIT_AOC_SESSION", blank)
+		got := run(t, "aoc", "input", "--year", "2020", "--day", "1")
+		if code(got.err) != exit.Failure || !strings.Contains(got.err.Error(), "export ORBIT_AOC_SESSION") {
+			t.Errorf("ORBIT_AOC_SESSION=%q: err %v", blank, got.err)
+		}
+	}
+	if requests.Load() != 0 {
+		t.Errorf("%d requests were sent", requests.Load())
+	}
+}

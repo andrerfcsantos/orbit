@@ -180,3 +180,21 @@ func TestSessionAndCookieShapedKeysAreMasked(t *testing.T) {
 		}
 	}
 }
+
+// A secret key is masked whole, whatever its value holds.
+func TestASecretHoldingAMapIsMaskedWhole(t *testing.T) {
+	service := appconfig.Service{Manager: newTestManager(t)}
+	got := display(service, testSecretKey.Key, map[string]any{"value": "xyz"}, true)
+	if strings.Contains(got, "xyz") {
+		t.Errorf("display = %q", got)
+	}
+}
+
+func TestSecretsInListsAreMasked(t *testing.T) {
+	service := appconfig.Service{Manager: newTestManager(t)}
+	value := map[string]any{"accounts": []any{map[string]any{"session": "xyz", "name": "work"}}}
+	got := display(service, "aoc", value, true)
+	if strings.Contains(got, "xyz") || !strings.Contains(got, "work") {
+		t.Errorf("display = %q", got)
+	}
+}

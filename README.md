@@ -303,8 +303,9 @@ logged in. Give it in one of these ways, highest precedence first:
 
 The session is a secret, so it has no flag, and `orb config` prints it masked. When
 Advent of Code refuses it, it has usually expired: log in again and copy the new
-one. `orb config aoc.session ""` clears a saved session, after which
-`AOC_SESSION` is used again.
+one. `orb config aoc.session ""` clears the session saved in your user config
+file, after which the next source is used: another config file's session, or
+else `AOC_SESSION`.
 
 | Key | Flag | Default |
 | --- | --- | --- |

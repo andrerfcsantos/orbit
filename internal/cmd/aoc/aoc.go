@@ -93,7 +93,7 @@ func newInput(provider app.RuntimeProvider) *cobra.Command {
 			if err != nil {
 				return exit.Usage(err)
 			}
-			session := runtime.Config.GetString(platformconfig.KeyAOCSession)
+			session := platformaoc.CleanSession(runtime.Config.GetString(platformconfig.KeyAOCSession))
 
 			service := appaoc.Service{Inputs: platformaoc.Client{
 				BaseURL:   baseURL,

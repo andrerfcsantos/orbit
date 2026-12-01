@@ -41,9 +41,15 @@ type Client struct {
 	UserAgent string
 }
 
+// CleanSession returns the value of a session cookie as it may have been
+// copied: with spaces around it, or with the cookie's name.
+func CleanSession(session string) string {
+	return strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(session), "session="))
+}
+
 // Input downloads the puzzle input of a day of an event.
 func (c Client) Input(ctx context.Context, year, day int) ([]byte, error) {
-	session := strings.TrimPrefix(strings.TrimSpace(c.Session), "session=")
+	session := CleanSession(c.Session)
 	if session == "" {
 		return nil, errors.New("no session to download the input with")
 	}
