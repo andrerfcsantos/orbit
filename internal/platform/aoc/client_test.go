@@ -84,6 +84,8 @@ func TestCleanSession(t *testing.T) {
 		`"abc123"`:                            "abc123",
 		"session=abc123; _ga=GA1.2.3":         "abc123",
 		"_ga=GA1.2.3; session=abc123; _gid=x": "abc123",
+		"Cookie: session=abc123; _ga=GA1.2.3": "abc123",
+		"cookie:session=abc123":               "abc123",
 		"session=":                            "",
 		"  ":                                  "",
 	} {

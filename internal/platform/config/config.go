@@ -351,11 +351,42 @@ func (m *Manager) BindFlags(cmd *cobra.Command) error {
 }
 
 // Get returns a value and whether it is set at all.
+//
+// A parent key's value is the map of every value beneath it, whichever layer
+// each comes from. viper's own takes the map of one layer, so a child in the
+// override layer (see applyFallbacks) would hide its siblings in the files.
 func (m *Manager) Get(key string) (any, bool) {
 	if !m.v.IsSet(key) {
 		return nil, false
 	}
-	return m.v.Get(key), true
+	value := m.v.Get(key)
+	if _, parent := value.(map[string]any); parent {
+		return m.tree(key), true
+	}
+	return value, true
+}
+
+// tree builds the map of every resolved value beneath key.
+func (m *Manager) tree(key string) map[string]any {
+	prefix := strings.ToLower(key) + "."
+	out := map[string]any{}
+	for _, leaf := range m.v.AllKeys() {
+		if !strings.HasPrefix(leaf, prefix) {
+			continue
+		}
+		parts := strings.Split(strings.TrimPrefix(leaf, prefix), ".")
+		node := out
+		for _, part := range parts[:len(parts)-1] {
+			child, ok := node[part].(map[string]any)
+			if !ok {
+				child = map[string]any{}
+				node[part] = child
+			}
+			node = child
+		}
+		node[parts[len(parts)-1]] = m.v.Get(leaf)
+	}
+	return out
 }
 
 // Explicit reports whether something other than a default supplies key: a flag

@@ -2,6 +2,7 @@ package config
 
 import (
 	"bytes"
+	"os"
 	"strings"
 	"testing"
 
@@ -196,5 +197,40 @@ func TestSecretsInListsAreMasked(t *testing.T) {
 	got := display(service, "aoc", value, true)
 	if strings.Contains(got, "xyz") || !strings.Contains(got, "work") {
 		t.Errorf("display = %q", got)
+	}
+}
+
+// A session taken from AOC_SESSION after an empty value in a file sits in
+// viper's override layer; its siblings in the files must still show.
+func TestAParentKeyShowsEveryChild(t *testing.T) {
+	t.Chdir(t.TempDir())
+	t.Setenv("ORBIT_AOC_SESSION", "")
+	t.Setenv("AOC_SESSION", "DUMMY-fallback")
+	manager := newTestManager(t)
+	if err := os.WriteFile(manager.UserConfigFile(), []byte("aoc:\n  session: \"\"\n  year: 2019\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := manager.Init(); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if err := show(&out, styles.For(&out), appconfig.Service{Manager: manager}, "aoc"); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "year:2019") || !strings.Contains(out.String(), "session:"+secretMask) ||
+		strings.Contains(out.String(), "DUMMY-fallback") {
+		t.Errorf("orb config aoc:\n%s", out.String())
+	}
+}
+
+func TestClearingASecretSaysSo(t *testing.T) {
+	var out bytes.Buffer
+	if err := set(&out, styles.For(&out), appconfig.Service{Manager: newTestManager(t)},
+		platformconfig.KeyAOCSession, "", false); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "Cleared aoc.session") || !strings.Contains(out.String(), "or else AOC_SESSION") ||
+		strings.Contains(out.String(), secretMask) {
+		t.Errorf("output:\n%s", out.String())
 	}
 }

@@ -46,6 +46,10 @@ type Client struct {
 // copied: with spaces or quotes around it, with the cookie's name, or as the
 // whole Cookie header, other cookies and all.
 func CleanSession(session string) string {
+	session = strings.TrimSpace(session)
+	if len(session) >= len("cookie:") && strings.EqualFold(session[:len("cookie:")], "cookie:") {
+		session = session[len("cookie:"):]
+	}
 	parts := strings.Split(session, ";")
 	value := parts[0]
 	for _, part := range parts {

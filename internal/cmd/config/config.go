@@ -267,16 +267,25 @@ func set(out io.Writer, s styles.Styles, service appconfig.Service, key, value s
 		return err
 	}
 
-	fmt.Fprintf(out, "%s %s %s\n",
-		s.Success.Render("Set"), s.Key.Render(key),
-		s.Value.Render(display(service, key, value, false)))
+	def, known := service.Describe(key)
+	if value == "" && isSecret(service, key) {
+		fmt.Fprintf(out, "%s %s\n", s.Success.Render("Cleared"), s.Key.Render(key))
+	} else {
+		fmt.Fprintf(out, "%s %s %s\n",
+			s.Success.Render("Set"), s.Key.Render(key),
+			s.Value.Render(display(service, key, value, false)))
+	}
 	fmt.Fprintf(out, "%s\n", s.Subtle.Render("  written to "+service.UserConfigFile()))
+	if known && value == "" && def.FallbackEnv != "" {
+		fmt.Fprintf(out, "%s\n", s.Subtle.Render(
+			"  now taken from another config file that sets it, or else "+def.FallbackEnv))
+	}
 
 	// On LATER runs a flag or environment variable still outranks the file just
 	// written, and a value that appears not to have taken effect is otherwise
 	// baffling. Worded for future invocations because that is when it applies: within
 	// this process the write sits in viper's override layer, above everything.
-	if def, known := service.Describe(key); known {
+	if known {
 		hint := "  on future runs, overridden by " + service.EnvVarName(key)
 		if def.FlagName != "" {
 			hint += " or --" + def.FlagName
