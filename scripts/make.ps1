@@ -18,7 +18,6 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $RootDir = Split-Path -Parent $PSScriptRoot
-Set-Location $RootDir
 
 # NAME=value settings, as the Makefile's variables. VERSION, COMMIT and DATE are
 # read from the environment by scripts\build.ps1.
@@ -79,12 +78,14 @@ function Get-Bin {
     return Join-Path 'bin' "orb$(& go env GOEXE)"
 }
 
-# Split ARGS as a shell would: a word runs until unquoted whitespace, and its
-# quotes are removed, so --message="v1 notes" is one word.
+# Split ARGS as a shell would: a word runs until unquoted whitespace, its quotes
+# are removed, so --message="v1 notes" is one word, and a leading ~ is the home
+# directory, so ARGS="git list ~/code" works as with make.
 function Split-Words([string]$Text) {
     if (-not $Text) { return @() }
     $words = foreach ($word in [regex]::Matches($Text, '(?:"[^"]*"|''[^'']*''|[^\s"''])+')) {
-        $pieces = foreach ($p in [regex]::Matches($word.Value, '"([^"]*)"|''([^'']*)''|([^"'']+)')) {
+        $value = $word.Value -replace '^~(?=$|[/\\])', $HOME.Replace('$', '$$')
+        $pieces = foreach ($p in [regex]::Matches($value, '"([^"]*)"|''([^'']*)''|([^"'']+)')) {
             if ($p.Groups[1].Success) { $p.Groups[1].Value }
             elseif ($p.Groups[2].Success) { $p.Groups[2].Value }
             else { $p.Groups[3].Value }
@@ -220,11 +221,6 @@ foreach ($arg in @($args | ForEach-Object { [string]$_ })) {
 $script:RunArgs = @(if ($runArgs.Count -gt 0) { $runArgs } else { Split-Words $Vars.ARGS })
 if ($goals.Count -eq 0) { $goals.Add('help') }
 
-# build.ps1 reads these from the environment, as build.sh does.
-foreach ($name in 'VERSION', 'COMMIT', 'DATE') {
-    if ($Vars[$name]) { [Environment]::SetEnvironmentVariable($name, $Vars[$name]) }
-}
-
 # Run each goal after its dependencies, and each target at most once, as make does.
 $done = @{}
 function Invoke-Target([string]$Name) {
@@ -235,11 +231,25 @@ function Invoke-Target([string]$Name) {
     & $t.Action
 }
 
+# Run from PowerShell rather than make.cmd, the script shares the caller's session:
+# its location and environment are put back afterwards.
+$stamps = 'VERSION', 'COMMIT', 'DATE'
+$savedEnv = @{}
+foreach ($name in $stamps) { $savedEnv[$name] = [Environment]::GetEnvironmentVariable($name) }
+Push-Location $RootDir
 try {
+    # build.ps1 reads these from the environment, as build.sh does.
+    foreach ($name in $stamps) {
+        if ($Vars[$name]) { [Environment]::SetEnvironmentVariable($name, $Vars[$name]) }
+    }
     foreach ($goal in $goals) { Invoke-Target $goal }
 }
 catch [TaskFailure] {
     [Console]::Error.WriteLine((Format-Color 31 "make: $($_.Exception.Message)"))
     exit 1
+}
+finally {
+    Pop-Location
+    foreach ($name in $stamps) { [Environment]::SetEnvironmentVariable($name, $savedEnv[$name]) }
 }
 exit 0

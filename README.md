@@ -375,7 +375,8 @@ given as with make, or listed after `run`:
 
 Arguments pass through cmd.exe on the way, so one holding `& | < > ^ %`, or of the
 form `-name:value`, can be mangled. From PowerShell, `scripts\make.ps1` takes the same
-arguments directly, if the execution policy lets scripts run.
+arguments directly, if the execution policy lets scripts run, except that PowerShell
+drops a bare `--` there: quote it, `'--'`.
 
 `.\make test-race` (and so `.\make check`) needs a C compiler for the race
 detector, such as `winget install BrechtSanders.WinLibs.POSIX.UCRT`. The
