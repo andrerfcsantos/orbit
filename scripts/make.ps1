@@ -50,6 +50,32 @@ function Format-Arg([string]$Value) {
     return $Value
 }
 
+# Windows PowerShell (and pwsh before 7.3) quotes an argument holding whitespace
+# without escaping its quotes or trailing backslashes, and drops an empty one.
+$LegacyArgs = $PSVersionTable.PSVersion -lt [version]'7.3' -or
+    ((Get-Variable PSNativeCommandArgumentPassing -ValueOnly -ErrorAction SilentlyContinue) -eq 'Legacy')
+
+# An argument escaped so that the legacy passing above delivers it intact.
+function ConvertTo-LegacyArg([string]$Value) {
+    if ($Value -eq '') { return '""' }
+    if ($Value -match '\s' -and $Value.Contains('"')) {
+        throw [TaskFailure]::new(("Windows PowerShell can't pass an argument holding both spaces and quotes: " +
+            "$Value. Install PowerShell 7 (winget install Microsoft.PowerShell), which .\make then uses."))
+    }
+    $sb = New-Object Text.StringBuilder
+    $slashes = 0
+    foreach ($c in $Value.ToCharArray()) {
+        if ($c -eq [char]'\') { $slashes++; continue }
+        if ($c -eq [char]'"') { [void]$sb.Append([char]'\', 2 * $slashes + 1) }
+        elseif ($slashes -gt 0) { [void]$sb.Append([char]'\', $slashes) }
+        $slashes = 0
+        [void]$sb.Append($c)
+    }
+    # PowerShell wraps a value holding whitespace in quotes, after these backslashes.
+    if ($slashes -gt 0) { [void]$sb.Append([char]'\', $(if ($Value -match '\s') { 2 * $slashes } else { $slashes })) }
+    return $sb.ToString()
+}
+
 # Run a tool, failing the target if it is missing or fails. The exit code says
 # whether it failed: Windows PowerShell would make a redirected stderr line fatal
 # under 'Stop'.
@@ -58,6 +84,7 @@ function Invoke-Tool {
     if (-not (Get-Command $Command -ErrorAction SilentlyContinue)) {
         throw [TaskFailure]::new("$Command not found: install it, or add it to PATH")
     }
+    if ($LegacyArgs) { $Arguments = @($Arguments | ForEach-Object { ConvertTo-LegacyArg $_ }) }
     $ErrorActionPreference = 'Continue'
     & $Command @Arguments
     if ($LASTEXITCODE -ne 0) { throw [TaskFailure]::new("$Command exited with code $LASTEXITCODE") }
@@ -109,8 +136,9 @@ function Split-Words([string]$Text) {
 # orbit's own release, whatever ORBIT_GIT_RELEASE_TAG_* or a config file say.
 # `--pre=` rather than `--pre ""`: Windows PowerShell drops empty arguments.
 function Get-ReleaseTagFlags {
-    $bump = if ($Vars.BUMP) { $Vars.BUMP } else { 'minor' }
-    return @('--branch', 'main', '--remote', 'origin', '--prefix', 'v', '--bump', $bump,
+    # A BUMP given empty reaches orb, which rejects it, as it does from make.
+    $bump = if ($null -ne $Vars.BUMP) { $Vars.BUMP } else { 'minor' }
+    return @('--branch', 'main', '--remote', 'origin', '--prefix', 'v', "--bump=$bump",
         '--pre=', '--push=true', '--message=')
 }
 
@@ -219,6 +247,12 @@ foreach ($arg in @($args | ForEach-Object { [string]$_ })) {
         $runArgs.Add($arg)
     }
     elseif ($arg -match '^([A-Za-z_][A-Za-z0-9_]*)=(.*)$') {
+        # Targets match in any case, so a setting in the wrong case is a mistake,
+        # not a variable for the environment.
+        if ($Settings.Contains($Matches[1])) {
+            [Console]::Error.WriteLine("make: settings are upper case: $($Matches[1].ToUpperInvariant())=...")
+            exit 2
+        }
         $extraEnv[$Matches[1]] = $Matches[2]
     }
     elseif (-not $Targets.Contains($arg)) {
@@ -230,7 +264,10 @@ foreach ($arg in @($args | ForEach-Object { [string]$_ })) {
         $afterRun = $arg -eq 'run'
     }
 }
-$script:RunArgs = @(if ($runArgs.Count -gt 0) { $runArgs } else { Split-Words $Vars.ARGS })
+$script:RunArgs = @()
+if ($goals -contains 'run') {
+    $script:RunArgs = @(if ($runArgs.Count -gt 0) { $runArgs } else { Split-Words $Vars.ARGS })
+}
 if ($goals.Count -eq 0) { $goals.Add('help') }
 
 # Run each goal after its dependencies, and each target at most once, as make does.
