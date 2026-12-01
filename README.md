@@ -362,7 +362,8 @@ make release-snapshot             # every release archive, locally into dist/
 
 On Windows, `.\make` runs the same targets with nothing to install: `make.cmd` runs
 `scripts\make.ps1` with the PowerShell that ships with Windows (or PowerShell 7, if
-installed), from PowerShell or cmd, whatever the execution policy. Settings are
+installed), from PowerShell or cmd, without changing your execution policy (unless
+Group Policy sets it). Settings are
 given as with make, or listed after `run`:
 
 ```powershell
@@ -375,8 +376,13 @@ given as with make, or listed after `run`:
 `.\make test-race` (and so `.\make check`) needs a C compiler for the race
 detector, such as `winget install BrechtSanders.WinLibs.POSIX.UCRT`. The
 `.gitattributes` file checks text files out with LF line endings, which gofmt
-requires. A clone made before it existed keeps CRLF files until re-checked out:
-`git rm -r --cached -q . && git reset --hard` (this discards uncommitted changes).
+requires. A clone made before it existed keeps CRLF files until re-checked out, with
+these two commands, the second of which discards uncommitted changes:
+
+```powershell
+git rm -r --cached -q .
+git reset --hard
+```
 
 [docs/architecture.md](docs/architecture.md) describes how the code is laid out,
 and how to add a tool.

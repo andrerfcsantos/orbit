@@ -55,6 +55,9 @@ function Format-Arg([string]$Value) {
 function Invoke-Step {
     param([string]$Command, [string[]]$Arguments = @())
     Write-Host (@($Command) + @($Arguments | ForEach-Object { Format-Arg $_ }) -join ' ')
+    # The exit code says whether it failed: Windows PowerShell would make a
+    # redirected stderr line fatal under 'Stop'.
+    $ErrorActionPreference = 'Continue'
     & $Command @Arguments
     if ($LASTEXITCODE -ne 0) { throw [TaskFailure]::new("$Command exited with code $LASTEXITCODE") }
 }
@@ -73,13 +76,17 @@ function Get-Bin {
     return Join-Path 'bin' "orb$(& go env GOEXE)"
 }
 
-# Split ARGS as a shell would, keeping "quoted words" together.
+# Split ARGS as a shell would: a word runs until unquoted whitespace, and its
+# quotes are removed, so --message="v1 notes" is one word.
 function Split-Words([string]$Text) {
     if (-not $Text) { return @() }
-    $words = foreach ($m in [regex]::Matches($Text, '"([^"]*)"|''([^'']*)''|(\S+)')) {
-        if ($m.Groups[1].Success) { $m.Groups[1].Value }
-        elseif ($m.Groups[2].Success) { $m.Groups[2].Value }
-        else { $m.Groups[3].Value }
+    $words = foreach ($word in [regex]::Matches($Text, '(?:"[^"]*"|''[^'']*''|[^\s"''])+')) {
+        $pieces = foreach ($p in [regex]::Matches($word.Value, '"([^"]*)"|''([^'']*)''|([^"'']+)')) {
+            if ($p.Groups[1].Success) { $p.Groups[1].Value }
+            elseif ($p.Groups[2].Success) { $p.Groups[2].Value }
+            else { $p.Groups[3].Value }
+        }
+        -join @($pieces)
     }
     return @($words)
 }

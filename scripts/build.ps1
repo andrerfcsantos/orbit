@@ -4,16 +4,17 @@ Build the orb binary, with its version stamped in. The PowerShell twin of
 scripts/build.sh: keep the two in step.
 
 .DESCRIPTION
-Usage: scripts\build.ps1 [-Output PATH] [-Install] [extra go build args...]
+Usage: scripts\build.ps1 [-Output PATH] [-Install] [-- extra go build args...]
 
   -Install           Also `go install` the binary into $(go env GOBIN), or
                      $(go env GOPATH)\bin.
   -Output, -o PATH   Output path, relative to the repository root. Defaults to
-                     bin\orb.exe (bin/orb elsewhere).
+                     $env:OUTPUT, else bin\orb.exe (bin/orb elsewhere).
 
+Extra go build args go after --, so that PowerShell doesn't take -v for -Verbose.
 VERSION, COMMIT and DATE override what is stamped; otherwise they come from git.
 #>
-[CmdletBinding()]
+[CmdletBinding(PositionalBinding = $false)]
 param(
     [Alias('o')]
     [string]$Output,
@@ -27,6 +28,9 @@ $ErrorActionPreference = 'Stop'
 
 function Invoke-Native {
     param([string]$Command, [string[]]$Arguments)
+    # The exit code says whether it failed: Windows PowerShell would make a
+    # redirected stderr line fatal under 'Stop'.
+    $ErrorActionPreference = 'Continue'
     & $Command @Arguments
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
@@ -49,7 +53,7 @@ Set-Location $rootDir
 
 $exe = (& go env GOEXE)
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-if (-not $Output) { $Output = Join-Path 'bin' "orb$exe" }
+if (-not $Output) { $Output = if ($env:OUTPUT) { $env:OUTPUT } else { Join-Path 'bin' "orb$exe" } }
 
 # Build metadata stamped into the binary, so `orb version` can say which commit
 # it was built from.
