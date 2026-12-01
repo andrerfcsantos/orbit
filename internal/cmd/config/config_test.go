@@ -165,7 +165,7 @@ func TestSecretsAreMaskedHoweverTheyAreAskedFor(t *testing.T) {
 
 func TestSecretsCannotBeSetFromTheCommandLineInAnyCase(t *testing.T) {
 	const value = "DUMMY-not-a-real-session"
-	for _, key := range []string{"AOC.SESSION", "aoc"} {
+	for _, key := range []string{"AOC.SESSION", "aoc", "aoc.session.x", "AOC.Session.x.y"} {
 		var out bytes.Buffer
 		err := set(&out, styles.For(&out), appconfig.Service{Manager: newTestManager(t)}, key, value, true)
 		if err == nil || strings.Contains(err.Error(), value) || strings.Contains(out.String(), value) {

@@ -131,9 +131,11 @@ func secretWithin(service appconfig.Service, key string) (string, bool) {
 	if def, known := service.Describe(key); known {
 		return def.Key, def.Secret
 	}
-	prefix := strings.ToLower(key) + "."
+	// A parent of a secret, or a key beneath one: either write replaces it.
+	lower := strings.ToLower(key)
 	for _, def := range service.Catalog() {
-		if def.Secret && strings.HasPrefix(strings.ToLower(def.Key), prefix) {
+		secret := strings.ToLower(def.Key)
+		if def.Secret && (strings.HasPrefix(secret, lower+".") || strings.HasPrefix(lower, secret+".")) {
 			return def.Key, true
 		}
 	}
@@ -252,8 +254,8 @@ func set(out io.Writer, s styles.Styles, service appconfig.Service, key, value s
 	// nothing.
 	if secret, ok := secretWithin(service, key); ok && value != "" {
 		if !strings.EqualFold(secret, key) {
-			return exit.Usage(fmt.Errorf("%s holds %s, a secret, so it cannot be set from the "+
-				"command line: set its other keys one at a time", key, secret))
+			return exit.Usage(fmt.Errorf("setting %s would replace %s, a secret, so it cannot be "+
+				"set from the command line", key, secret))
 		}
 		return exit.Usage(secretValueError(service, secret))
 	}

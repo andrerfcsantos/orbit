@@ -317,3 +317,17 @@ func TestInputRefusesStdoutWhenLogsGoThere(t *testing.T) {
 		t.Fatalf("with --output: %v", got.err)
 	}
 }
+
+func TestInputRefusesASessionACookieCannotHold(t *testing.T) {
+	t.Setenv("ORBIT_AOC_SESSION", "53616c74…")
+	requests := server(t, http.StatusOK, "input\n")
+
+	got := run(t, "aoc", "input", "--year", "2020", "--day", "1")
+	if code(got.err) != exit.UsageCode || !strings.Contains(got.err.Error(), "characters a cookie cannot") ||
+		strings.Contains(got.err.Error(), "53616c74") {
+		t.Fatalf("err %v", got.err)
+	}
+	if requests.Load() != 0 {
+		t.Errorf("%d requests were sent", requests.Load())
+	}
+}

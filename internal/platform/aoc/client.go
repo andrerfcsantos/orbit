@@ -46,20 +46,42 @@ type Client struct {
 // copied: with spaces or quotes around it, with the cookie's name, or as the
 // whole Cookie header, other cookies and all.
 func CleanSession(session string) string {
-	session = strings.TrimSpace(session)
-	if len(session) >= len("cookie:") && strings.EqualFold(session[:len("cookie:")], "cookie:") {
-		session = session[len("cookie:"):]
-	}
+	session = trimPrefixFold(unquote(session), "cookie:")
 	parts := strings.Split(session, ";")
 	value := parts[0]
 	for _, part := range parts {
-		if part = strings.TrimSpace(part); strings.HasPrefix(part, "session=") {
+		if part = unquote(part); hasPrefixFold(part, "session=") {
 			value = part
 			break
 		}
 	}
-	value = strings.TrimPrefix(strings.TrimSpace(value), "session=")
-	return strings.TrimSpace(strings.Trim(strings.TrimSpace(value), `"`))
+	return unquote(trimPrefixFold(unquote(value), "session="))
+}
+
+// ValidSession reports whether a cleaned session can be sent as a cookie's
+// value: visible ASCII, with none of the characters a cookie cannot hold.
+func ValidSession(session string) bool {
+	for i := 0; i < len(session); i++ {
+		if c := session[i]; c <= ' ' || c >= 0x7f || c == '"' || c == ';' || c == '\\' || c == ',' {
+			return false
+		}
+	}
+	return session != ""
+}
+
+func unquote(s string) string {
+	return strings.TrimSpace(strings.Trim(strings.TrimSpace(s), `"`))
+}
+
+func hasPrefixFold(s, prefix string) bool {
+	return len(s) >= len(prefix) && strings.EqualFold(s[:len(prefix)], prefix)
+}
+
+func trimPrefixFold(s, prefix string) string {
+	if hasPrefixFold(s, prefix) {
+		return strings.TrimSpace(s[len(prefix):])
+	}
+	return s
 }
 
 // Input downloads the puzzle input of a day of an event.
@@ -67,6 +89,9 @@ func (c Client) Input(ctx context.Context, year, day int) ([]byte, error) {
 	session := CleanSession(c.Session)
 	if session == "" {
 		return nil, errors.New("no session to download the input with")
+	}
+	if !ValidSession(session) {
+		return nil, errors.New("the session holds characters a cookie cannot")
 	}
 	base := c.BaseURL
 	if base == "" {

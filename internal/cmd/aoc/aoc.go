@@ -115,6 +115,10 @@ func newInput(provider app.RuntimeProvider) *cobra.Command {
 					"(not in a repository's ./.orbit/config, where it could be committed)",
 					runtime.Config.UserConfigFile()))
 			}
+			if !platformaoc.ValidSession(session) {
+				return exit.Usage(errors.New("the Advent of Code session holds characters a cookie cannot: " +
+					"copy the value of the session cookie alone"))
+			}
 
 			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 			defer stop()

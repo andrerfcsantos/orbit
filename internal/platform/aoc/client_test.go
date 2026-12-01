@@ -86,11 +86,28 @@ func TestCleanSession(t *testing.T) {
 		"_ga=GA1.2.3; session=abc123; _gid=x": "abc123",
 		"Cookie: session=abc123; _ga=GA1.2.3": "abc123",
 		"cookie:session=abc123":               "abc123",
+		`"session=abc123"`:                    "abc123",
+		"Session=abc123":                      "abc123",
 		"session=":                            "",
 		"  ":                                  "",
 	} {
 		if got := CleanSession(pasted); got != want {
 			t.Errorf("CleanSession(%q) = %q, want %q", pasted, got, want)
+		}
+	}
+}
+
+func TestValidSession(t *testing.T) {
+	for session, want := range map[string]bool{
+		"53616c7465645f5f": true,
+		"abc def":          false,
+		"abc…":             false,
+		"abc,def":          false,
+		`abc\def`:          false,
+		"":                 false,
+	} {
+		if got := ValidSession(session); got != want {
+			t.Errorf("ValidSession(%q) = %v, want %v", session, got, want)
 		}
 	}
 }
