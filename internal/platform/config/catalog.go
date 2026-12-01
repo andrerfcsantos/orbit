@@ -74,6 +74,7 @@ func DefaultCatalog() Catalog {
 		LogStdoutKey,
 	}
 	defs = append(defs, gitKeys()...)
+	defs = append(defs, aocKeys()...)
 	return NewCatalog(defs...)
 }
 

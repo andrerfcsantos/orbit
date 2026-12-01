@@ -148,6 +148,17 @@ func (m *Manager) Init() error {
 		}
 	}
 
+	// A fallback variable sits in the defaults layer: below the config files,
+	// above the declared default.
+	for _, def := range m.allKeyDefs() {
+		if def.FallbackEnv == "" {
+			continue
+		}
+		if value, ok := os.LookupEnv(def.FallbackEnv); ok && value != "" {
+			m.v.SetDefault(def.Key, value)
+		}
+	}
+
 	m.v.SetEnvPrefix(m.envPrefix)
 	m.v.SetEnvKeyReplacer(envKeyReplacer)
 	m.v.AutomaticEnv()
@@ -324,7 +335,14 @@ func (m *Manager) Explicit(key string) bool {
 	if _, set := os.LookupEnv(m.EnvVarName(key)); set {
 		return true
 	}
-	return m.v.InConfig(key)
+	if m.v.InConfig(key) {
+		return true
+	}
+	if def, known := m.FindKeyDef(key); known && def.FallbackEnv != "" {
+		value, set := os.LookupEnv(def.FallbackEnv)
+		return set && value != ""
+	}
+	return false
 }
 
 // UnmarshalKey decodes a structured value, such as a list, into target.
@@ -432,6 +450,21 @@ func (m *Manager) FindKeyDef(key string) (KeyDef, bool) {
 		return def, true
 	}
 	return m.catalog.Lookup(key)
+}
+
+// allKeyDefs returns every registered and catalog definition, a registered one
+// winning over the catalog's for the same key.
+func (m *Manager) allKeyDefs() []KeyDef {
+	defs := make([]KeyDef, 0, len(m.keyDefs))
+	for _, def := range m.catalog.Keys() {
+		if _, registered := m.keyDefs[def.Key]; !registered {
+			defs = append(defs, def)
+		}
+	}
+	for _, def := range m.keyDefs {
+		defs = append(defs, def)
+	}
+	return defs
 }
 
 // CatalogEntries returns every known key definition.

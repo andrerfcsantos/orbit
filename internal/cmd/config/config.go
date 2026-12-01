@@ -184,7 +184,11 @@ func show(out io.Writer, s styles.Styles, service appconfig.Service, key string)
 	if def.FlagName != "" {
 		fmt.Fprintln(out, s.Subtle.Render("  Flag:    --"+def.FlagName))
 	}
-	fmt.Fprintln(out, s.Subtle.Render("  Env:     "+service.EnvVarName(key)))
+	env := service.EnvVarName(key)
+	if def.FallbackEnv != "" {
+		env += ", or else " + def.FallbackEnv + " when nothing else sets it"
+	}
+	fmt.Fprintln(out, s.Subtle.Render("  Env:     "+env))
 	if def.Default != nil {
 		fmt.Fprintln(out, s.Subtle.Render(fmt.Sprintf("  Default: %v", def.Default)))
 	}

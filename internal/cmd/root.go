@@ -10,6 +10,7 @@ import (
 
 	"github.com/andrerfcsantos/orbit/internal/app"
 	"github.com/andrerfcsantos/orbit/internal/bootstrap"
+	cmdaoc "github.com/andrerfcsantos/orbit/internal/cmd/aoc"
 	cmdconfig "github.com/andrerfcsantos/orbit/internal/cmd/config"
 	cmdgit "github.com/andrerfcsantos/orbit/internal/cmd/git"
 	"github.com/andrerfcsantos/orbit/internal/cmd/internal/exit"
@@ -256,6 +257,7 @@ settings in effect and where they can be set from.`,
 		cmdversion.New(provider),
 		cmdconfig.New(provider),
 		cmdgit.New(provider, manager),
+		cmdaoc.New(provider, manager),
 	)
 	root.AddCommand(extraCommands...)
 

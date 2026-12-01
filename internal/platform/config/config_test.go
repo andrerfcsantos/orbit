@@ -531,6 +531,56 @@ func TestSetRejectsAMalformedDuration(t *testing.T) {
 	}
 }
 
+// A variable other tools read supplies a key only when nothing made for orbit does.
+func TestFallbackEnvRanksBelowOrbitsOwnSources(t *testing.T) {
+	const prefix = "ORBITFALLBACK"
+	def := KeyDef{Key: "tool.session", Default: "", Owner: "test", Secret: true, FallbackEnv: "ORBITFALLBACK_OTHER_SESSION"}
+	newManager := func() *Manager {
+		m := New("orbit-test", WithEnvPrefix(prefix), WithUserConfigDir(t.TempDir()), WithCatalog(NewCatalog(def)))
+		m.RegisterKeys(&cobra.Command{Use: "tool"}, def)
+		return m
+	}
+	t.Chdir(t.TempDir())
+
+	m := newManager()
+	if err := m.Init(); err != nil {
+		t.Fatal(err)
+	}
+	if got := m.GetString(def.Key); got != "" || m.Explicit(def.Key) {
+		t.Fatalf("with nothing set: %q, explicit %v", got, m.Explicit(def.Key))
+	}
+
+	t.Setenv("ORBITFALLBACK_OTHER_SESSION", "theirs")
+	m = newManager()
+	if err := m.Init(); err != nil {
+		t.Fatal(err)
+	}
+	if got := m.GetString(def.Key); got != "theirs" || !m.Explicit(def.Key) {
+		t.Fatalf("with the fallback set: %q, explicit %v", got, m.Explicit(def.Key))
+	}
+
+	m = newManager()
+	paths := m.ConfigFilePaths()
+	local := paths[len(paths)-1]
+	if err := os.MkdirAll(filepath.Dir(local), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(local, []byte("tool:\n  session: file\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Init(); err != nil {
+		t.Fatal(err)
+	}
+	if got := m.GetString(def.Key); got != "file" {
+		t.Fatalf("with a config file: %q, want the file's", got)
+	}
+
+	t.Setenv(prefix+"_TOOL_SESSION", "ours")
+	if got := m.GetString(def.Key); got != "ours" {
+		t.Fatalf("with orbit's variable: %q, want it", got)
+	}
+}
+
 // A credential on a command line lands in shell history and the process list.
 func TestCredentialKeysHaveNoFlag(t *testing.T) {
 	catalog := DefaultCatalog()

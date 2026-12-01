@@ -1,0 +1,51 @@
+package aoc
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+)
+
+func TestInputSendsTheSessionAndReturnsTheBody(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/2023/day/7/input" {
+			t.Errorf("path = %s", r.URL.Path)
+		}
+		if cookie, err := r.Cookie("session"); err != nil || cookie.Value != "abc123" {
+			t.Errorf("session cookie = %v, %v", cookie, err)
+		}
+		if got := r.Header.Get("User-Agent"); got != "orb/test" {
+			t.Errorf("User-Agent = %q", got)
+		}
+		_, _ = w.Write([]byte("1\n2\n"))
+	}))
+	defer server.Close()
+
+	// A cookie copied with its name, and a trailing newline, still works.
+	client := Client{BaseURL: server.URL, Session: " session=abc123\n", UserAgent: "orb/test"}
+	body, err := client.Input(context.Background(), 2023, 7)
+	if err != nil || string(body) != "1\n2\n" {
+		t.Fatalf("Input() = %q, %v", body, err)
+	}
+}
+
+func TestInputReportsTheStatus(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "Puzzle inputs differ by user. Please log in to get your puzzle input.", http.StatusBadRequest)
+	}))
+	defer server.Close()
+
+	_, err := Client{BaseURL: server.URL, Session: "expired"}.Input(context.Background(), 2023, 7)
+	var status *StatusError
+	if !errors.As(err, &status) || status.Code != http.StatusBadRequest {
+		t.Fatalf("Input() error = %v, want a 400 StatusError", err)
+	}
+}
+
+func TestInputNeedsASession(t *testing.T) {
+	if _, err := (Client{BaseURL: "http://127.0.0.1:0", Session: "  "}).Input(context.Background(), 2023, 7); err == nil {
+		t.Fatal("Input() with no session succeeded")
+	}
+}

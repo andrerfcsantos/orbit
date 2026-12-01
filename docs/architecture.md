@@ -12,18 +12,22 @@ moving code.
 cmd/orb/                  entry point: ldflags build metadata, then hands off to internal/cmd
 internal/
 ├── app/                  use cases, one package per tool, plus the per-command Runtime
+│   ├── aoc/              downloading Advent of Code puzzle inputs
 │   ├── config/           inspecting and persisting configuration (CLI-only)
 │   ├── git/              git in every repository beneath a directory, at once; release tags
 │   └── version/          build metadata
 ├── bootstrap/            resolves configuration and builds the per-command runtime
 ├── cmd/                  the cobra command tree: root.go, plus one package per tool
+│   ├── aoc/              `orb aoc`
 │   ├── config/           `orb config`
 │   ├── git/              `orb git`
 │   ├── version/          `orb version`
 │   └── internal/exit/    exit codes: 1 for a failure, 2 for a usage error
 ├── core/                 domain logic, framework-free
+│   ├── aoc/              Advent of Code's calendar: which puzzles exist, and when each unlocks
 │   └── git/              semantic versions, tags, the next release, branch ages, git's output
 ├── platform/             infrastructure
+│   ├── aoc/              the adventofcode.com client
 │   ├── build/            the build metadata type
 │   ├── config/           the viper manager, the key catalog, persistence
 │   ├── git/              running git with nothing able to prompt; finding repositories on disk
@@ -104,8 +108,8 @@ fail loudly, not persist a setting nothing reads. Durations need a unit everywhe
 
 ### Secrets
 
-No key holds a secret yet, but the rules for one are in place, for the first tool
-that needs a token:
+`aoc.session`, the Advent of Code login, is the first key to hold a secret. The
+rules for one:
 
 - A `KeyDef` with `Secret: true` has no flag (a flag's value lands in shell history
   and the process list), can't be set with `orb config <key> <value>` for the same
@@ -115,6 +119,10 @@ that needs a token:
   arguments, never the arguments. Errors are held to the same rule: a value that
   fails to parse is not quoted back.
 - The user config file is written `0600`.
+- `FallbackEnv` on a `KeyDef` names a variable outside the `ORBIT_` prefix that
+  other tools already read, such as `AOC_SESSION`. It supplies the key only when no
+  flag, `ORBIT_*` variable or config file does, ranking above the default alone, so
+  a setting made for orbit always wins over one made for them.
 - `orb config` is CLI-only. Should orbit grow an API, `internal/app/config` and the
   config manager (and `app.Runtime`, which carries it) must stay out of its reach.
 
