@@ -92,12 +92,54 @@ const secretMask = "••••••"
 // masked or not depending on which command was invoked.
 func display(service appconfig.Service, key string, value any, allowEmptyNote bool) string {
 	if !isSecret(service, key) {
-		return fmt.Sprintf("%v", value)
+		// A parent key reads as a map of its children, secrets among them.
+		return fmt.Sprintf("%v", masked(service, key, value))
 	}
 	if allowEmptyNote && fmt.Sprintf("%v", value) == "" {
 		return "(not set)"
 	}
 	return secretMask
+}
+
+// masked copies the value of key, masking each child within it that is secret,
+// in maps and in lists of them.
+func masked(service appconfig.Service, key string, value any) any {
+	switch value := value.(type) {
+	case map[string]any:
+		out := make(map[string]any, len(value))
+		for name, child := range value {
+			if path := key + "." + name; isSecret(service, path) {
+				out[name] = secretMask
+			} else {
+				out[name] = masked(service, path, child)
+			}
+		}
+		return out
+	case []any:
+		out := make([]any, len(value))
+		for i, item := range value {
+			out[i] = masked(service, key, item)
+		}
+		return out
+	}
+	return value
+}
+
+// secretWithin returns the secret the catalog declares that key is, or that it
+// is the parent of, which setting it would replace.
+func secretWithin(service appconfig.Service, key string) (string, bool) {
+	if def, known := service.Describe(key); known {
+		return def.Key, def.Secret
+	}
+	// A parent of a secret, or a key beneath one: either write replaces it.
+	lower := strings.ToLower(key)
+	for _, def := range service.Catalog() {
+		secret := strings.ToLower(def.Key)
+		if def.Secret && (strings.HasPrefix(secret, lower+".") || strings.HasPrefix(lower, secret+".")) {
+			return def.Key, true
+		}
+	}
+	return "", false
 }
 
 // secretHints match an unknown key that looks like a credential. Matched against
@@ -111,6 +153,7 @@ func display(service appconfig.Service, key string, value any, allowEmptyNote bo
 // print in clear.
 var secretHints = []string{
 	"password", "passwd", "pwd", "secret", "token", "credential", "apikey", ".key", ".user",
+	"session", "cookie",
 }
 
 func isSecret(service appconfig.Service, key string) bool {
@@ -184,7 +227,11 @@ func show(out io.Writer, s styles.Styles, service appconfig.Service, key string)
 	if def.FlagName != "" {
 		fmt.Fprintln(out, s.Subtle.Render("  Flag:    --"+def.FlagName))
 	}
-	fmt.Fprintln(out, s.Subtle.Render("  Env:     "+service.EnvVarName(key)))
+	env := service.EnvVarName(key)
+	if def.FallbackEnv != "" {
+		env += ", or else " + def.FallbackEnv + " when nothing else sets it"
+	}
+	fmt.Fprintln(out, s.Subtle.Render("  Env:     "+env))
 	if def.Default != nil {
 		fmt.Fprintln(out, s.Subtle.Render(fmt.Sprintf("  Default: %v", def.Default)))
 	}
@@ -205,8 +252,12 @@ func set(out io.Writer, s styles.Styles, service appconfig.Service, key, value s
 	// write a key like future.key that orbit has no reason to think is a
 	// credential. Clearing is allowed either way, since an empty value reveals
 	// nothing.
-	if def, known := service.Describe(key); known && def.Secret && value != "" {
-		return exit.Usage(secretValueError(service, key))
+	if secret, ok := secretWithin(service, key); ok && value != "" {
+		if !strings.EqualFold(secret, key) {
+			return exit.Usage(fmt.Errorf("setting %s would replace %s, a secret, so it cannot be "+
+				"set from the command line", key, secret))
+		}
+		return exit.Usage(secretValueError(service, secret))
 	}
 
 	if err := service.Set(key, value, allowUnknown); err != nil {
@@ -218,16 +269,25 @@ func set(out io.Writer, s styles.Styles, service appconfig.Service, key, value s
 		return err
 	}
 
-	fmt.Fprintf(out, "%s %s %s\n",
-		s.Success.Render("Set"), s.Key.Render(key),
-		s.Value.Render(display(service, key, value, false)))
+	def, known := service.Describe(key)
+	if value == "" && isSecret(service, key) {
+		fmt.Fprintf(out, "%s %s\n", s.Success.Render("Cleared"), s.Key.Render(key))
+	} else {
+		fmt.Fprintf(out, "%s %s %s\n",
+			s.Success.Render("Set"), s.Key.Render(key),
+			s.Value.Render(display(service, key, value, false)))
+	}
 	fmt.Fprintf(out, "%s\n", s.Subtle.Render("  written to "+service.UserConfigFile()))
+	if known && value == "" && def.FallbackEnv != "" {
+		fmt.Fprintf(out, "%s\n", s.Subtle.Render(
+			"  now taken from another config file that sets it, or else "+def.FallbackEnv))
+	}
 
 	// On LATER runs a flag or environment variable still outranks the file just
 	// written, and a value that appears not to have taken effect is otherwise
 	// baffling. Worded for future invocations because that is when it applies: within
 	// this process the write sits in viper's override layer, above everything.
-	if def, known := service.Describe(key); known {
+	if known {
 		hint := "  on future runs, overridden by " + service.EnvVarName(key)
 		if def.FlagName != "" {
 			hint += " or --" + def.FlagName

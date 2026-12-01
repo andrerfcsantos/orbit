@@ -32,6 +32,14 @@ func (s Service) Describe(key string) (platformconfig.KeyDef, bool) {
 	return s.Manager.FindKeyDef(key)
 }
 
+// Catalog returns every key orbit knows.
+func (s Service) Catalog() []platformconfig.KeyDef {
+	if s.Manager == nil {
+		return nil
+	}
+	return s.Manager.CatalogEntries()
+}
+
 // Set persists a value to the user config file. Unknown keys are refused unless
 // allowUnknown is set.
 func (s Service) Set(key, value string, allowUnknown bool) error {

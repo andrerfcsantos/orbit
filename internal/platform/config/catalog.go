@@ -1,6 +1,9 @@
 package config
 
-import "sort"
+import (
+	"sort"
+	"strings"
+)
 
 // Known configuration keys. Referencing a key through these constants rather
 // than a bare string means a typo is a compile error instead of a setting that
@@ -61,7 +64,7 @@ type Catalog struct {
 func NewCatalog(defs ...KeyDef) Catalog {
 	c := Catalog{defs: make(map[string]KeyDef, len(defs))}
 	for _, def := range defs {
-		c.defs[def.Key] = def
+		c.defs[strings.ToLower(def.Key)] = def
 	}
 	return c
 }
@@ -74,12 +77,14 @@ func DefaultCatalog() Catalog {
 		LogStdoutKey,
 	}
 	defs = append(defs, gitKeys()...)
+	defs = append(defs, aocKeys()...)
 	return NewCatalog(defs...)
 }
 
-// Lookup returns the definition of a known key.
+// Lookup returns the definition of a known key. Keys are matched in any case,
+// as viper reads them.
 func (c Catalog) Lookup(key string) (KeyDef, bool) {
-	def, ok := c.defs[key]
+	def, ok := c.defs[strings.ToLower(key)]
 	return def, ok
 }
 

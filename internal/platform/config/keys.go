@@ -41,6 +41,14 @@ type KeyDef struct {
 	// run over a shared screen, and a provider credential scrolling past is not
 	// recoverable.
 	Secret bool
+
+	// FallbackEnv names an environment variable outside orbit's prefix that
+	// supplies the key when no flag, ORBIT_* variable or config file does, such
+	// as AOC_SESSION, which other tools already read. It ranks above the default
+	// alone, so a setting made for orbit always wins over one made for them. An
+	// empty or null value set for orbit is no setting: it falls back too, for a
+	// key with no flag.
+	FallbackEnv string
 }
 
 // Entry is one resolved key-value pair, as reported by Manager.List.

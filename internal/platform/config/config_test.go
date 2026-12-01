@@ -531,6 +531,118 @@ func TestSetRejectsAMalformedDuration(t *testing.T) {
 	}
 }
 
+// A variable other tools read supplies a key only when nothing made for orbit does.
+func TestFallbackEnvRanksBelowOrbitsOwnSources(t *testing.T) {
+	const prefix = "ORBITFALLBACK"
+	def := KeyDef{Key: "tool.session", Default: "", Owner: "test", Secret: true, FallbackEnv: "ORBITFALLBACK_OTHER_SESSION"}
+	newManager := func() *Manager {
+		m := New("orbit-test", WithEnvPrefix(prefix), WithUserConfigDir(t.TempDir()), WithCatalog(NewCatalog(def)))
+		m.RegisterKeys(&cobra.Command{Use: "tool"}, def)
+		return m
+	}
+	t.Chdir(t.TempDir())
+
+	m := newManager()
+	if err := m.Init(); err != nil {
+		t.Fatal(err)
+	}
+	if got := m.GetString(def.Key); got != "" || m.Explicit(def.Key) {
+		t.Fatalf("with nothing set: %q, explicit %v", got, m.Explicit(def.Key))
+	}
+
+	t.Setenv("ORBITFALLBACK_OTHER_SESSION", "theirs")
+	m = newManager()
+	if err := m.Init(); err != nil {
+		t.Fatal(err)
+	}
+	if got := m.GetString(def.Key); got != "theirs" || !m.Explicit(def.Key) {
+		t.Fatalf("with the fallback set: %q, explicit %v", got, m.Explicit(def.Key))
+	}
+
+	m = newManager()
+	paths := m.ConfigFilePaths()
+	local := paths[len(paths)-1]
+	if err := os.MkdirAll(filepath.Dir(local), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(local, []byte("tool:\n  session: file\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Init(); err != nil {
+		t.Fatal(err)
+	}
+	if got := m.GetString(def.Key); got != "file" {
+		t.Fatalf("with a config file: %q, want the file's", got)
+	}
+
+	t.Setenv(prefix+"_TOOL_SESSION", "ours")
+	if got := m.GetString(def.Key); got != "ours" {
+		t.Fatalf("with orbit's variable: %q, want it", got)
+	}
+
+	// Empty, as `orb config <key> ""` and an empty variable leave it, is unset.
+	t.Setenv(prefix+"_TOOL_SESSION", "")
+	if err := os.WriteFile(local, []byte("tool:\n  session: \"\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	m = newManager()
+	if err := m.Init(); err != nil {
+		t.Fatal(err)
+	}
+	if got := m.GetString(def.Key); got != "theirs" {
+		t.Fatalf("with orbit's settings empty: %q, want the fallback", got)
+	}
+
+	// Orbit's variable, set before Init, still outranks the fallback.
+	t.Setenv(prefix+"_TOOL_SESSION", "ours")
+	m = newManager()
+	if err := m.Init(); err != nil {
+		t.Fatal(err)
+	}
+	if got := m.GetString(def.Key); got != "ours" {
+		t.Fatalf("with orbit's variable and an empty file: %q, want orbit's", got)
+	}
+}
+
+// An empty value in a higher config file does not hide a lower file's value.
+func TestAnEmptyValueInAFileDoesNotHideALowerFile(t *testing.T) {
+	def := KeyDef{Key: "tool.session", Default: "", Owner: "test", Secret: true, FallbackEnv: "ORBITHIDE_OTHER_SESSION"}
+	t.Setenv("ORBITHIDE_OTHER_SESSION", "theirs")
+	t.Chdir(t.TempDir())
+	userDir := t.TempDir()
+	m := New("orbit-test", WithEnvPrefix("ORBITHIDE"), WithUserConfigDir(userDir), WithCatalog(NewCatalog(def)))
+	m.RegisterKeys(&cobra.Command{Use: "tool"}, def)
+
+	if err := os.WriteFile(m.UserConfigFile(), []byte("tool:\n  session: users\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	paths := m.ConfigFilePaths()
+	local := paths[len(paths)-1]
+	if err := os.MkdirAll(filepath.Dir(local), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(local, []byte("tool:\n  session: \"\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Init(); err != nil {
+		t.Fatal(err)
+	}
+	if got := m.GetString(def.Key); got != "users" {
+		t.Fatalf("got %q, want the user file's", got)
+	}
+
+	// YAML reads a bare `session:` as null, which hides the lower value too.
+	if err := os.WriteFile(local, []byte("tool:\n  session:\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Init(); err != nil {
+		t.Fatal(err)
+	}
+	if got := m.GetString(def.Key); got != "users" {
+		t.Fatalf("with a null in the local file: %q, want the user file's", got)
+	}
+}
+
 // A credential on a command line lands in shell history and the process list.
 func TestCredentialKeysHaveNoFlag(t *testing.T) {
 	catalog := DefaultCatalog()
@@ -681,5 +793,74 @@ func TestDurationStillRejectsANonZeroNumberFromAFile(t *testing.T) {
 	}
 	if got, err := manager.Duration("tool.timeout"); err == nil {
 		t.Errorf("a bare 300 was accepted, as %s", got)
+	}
+}
+
+// viper reads a leading 0 as octal, and anything it cannot parse as 0.
+func TestIntReadsBaseTenAndRefusesWhatIsNotANumber(t *testing.T) {
+	def := KeyDef{Key: "tool.day", FlagName: "day", Default: 0, Owner: "test"}
+	for raw, want := range map[string]int{"08": 8, "010": 10, " 2019 ": 2019, "-3": -3} {
+		t.Setenv("ORBITINT_TOOL_DAY", raw)
+		m := New("orbit-test", WithEnvPrefix("ORBITINT"), WithUserConfigDir(t.TempDir()), WithCatalog(NewCatalog(def)))
+		if err := m.Init(); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := m.Int(def.Key); err != nil || got != want {
+			t.Errorf("Int(%q) = %d, %v; want %d", raw, got, err, want)
+		}
+	}
+	for _, raw := range []string{"three", "8.5", "0x8"} {
+		t.Setenv("ORBITINT_TOOL_DAY", raw)
+		m := New("orbit-test", WithEnvPrefix("ORBITINT"), WithUserConfigDir(t.TempDir()), WithCatalog(NewCatalog(def)))
+		if err := m.Init(); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := m.Int(def.Key); err == nil || strings.Contains(err.Error(), raw) {
+			t.Errorf("Int(%q) = %d, %v; want an error that does not quote it", raw, got, err)
+		}
+	}
+}
+
+func TestIntFlagsAreBaseTen(t *testing.T) {
+	def := KeyDef{Key: "tool.day", FlagName: "day", Default: 0, Owner: "test"}
+	m := New("orbit-test", WithEnvPrefix("ORBITINTFLAG"), WithUserConfigDir(t.TempDir()), WithCatalog(NewCatalog(def)))
+	cmd := &cobra.Command{Use: "tool"}
+	m.RegisterIntFlag(cmd, def)
+	if err := cmd.ParseFlags([]string{"--day", "08"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Init(); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.BindFlags(cmd); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := m.Int(def.Key); err != nil || got != 8 {
+		t.Fatalf("--day 08 = %d, %v", got, err)
+	}
+	if err := cmd.ParseFlags([]string{"--day", "x"}); err == nil {
+		t.Fatal("--day x was accepted")
+	}
+}
+
+// For a key with a fallback, empty is unset wherever it is set.
+func TestExplicitIgnoresEmptyValuesOfAKeyWithAFallback(t *testing.T) {
+	def := KeyDef{Key: "tool.session", Default: "", Owner: "test", Secret: true, FallbackEnv: "ORBITEXPL_OTHER_SESSION"}
+	t.Chdir(t.TempDir())
+	t.Setenv("ORBITEXPL_TOOL_SESSION", "")
+	t.Setenv("ORBITEXPL_OTHER_SESSION", "")
+	m := New("orbit-test", WithEnvPrefix("ORBITEXPL"), WithUserConfigDir(t.TempDir()), WithCatalog(NewCatalog(def)))
+	if err := os.WriteFile(m.UserConfigFile(), []byte("tool:\n  session: \"\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Init(); err != nil {
+		t.Fatal(err)
+	}
+	if m.Explicit(def.Key) {
+		t.Fatal("an empty variable and an empty file count as explicit")
+	}
+	t.Setenv("ORBITEXPL_OTHER_SESSION", "theirs")
+	if !m.Explicit(def.Key) {
+		t.Fatal("the fallback does not count as explicit")
 	}
 }

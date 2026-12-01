@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"sort"
@@ -170,7 +171,55 @@ func (m *Manager) Init() error {
 		m.loadedFiles = append(m.loadedFiles, path)
 	}
 
+	m.applyFallbacks()
 	return nil
+}
+
+// applyFallbacks puts each key's fallback variable in the defaults layer: below
+// the config files, above the declared default.
+//
+// For a flagless key, an empty or null value in a config file, as
+// `orb config <key> ""` leaves it, counts as unset, as an empty ORBIT_* variable
+// does: a lower file's value is used, or else the fallback. viper's merge lets
+// the higher file's value hide the lower ones, so the value is set in viper's
+// override layer, which would outrank a flag: hence flagless keys alone. A set
+// ORBIT_* variable outranks every file, so it is left to win.
+func (m *Manager) applyFallbacks() {
+	for _, def := range m.allKeyDefs() {
+		if def.FallbackEnv == "" {
+			continue
+		}
+		fallback := os.Getenv(def.FallbackEnv)
+		if fallback != "" {
+			m.v.SetDefault(def.Key, fallback)
+		}
+		if def.FlagName != "" || os.Getenv(m.EnvVarName(def.Key)) != "" {
+			continue
+		}
+		value := m.fileValue(def.Key)
+		if value == "" {
+			value = fallback
+		}
+		if value != "" && m.v.GetString(def.Key) != value {
+			m.v.Set(def.Key, value)
+		}
+	}
+}
+
+// fileValue returns the value the highest-precedence loaded file gives key that
+// is not empty, or "".
+func (m *Manager) fileValue(key string) string {
+	for i := len(m.loadedFiles) - 1; i >= 0; i-- {
+		file := viper.New()
+		file.SetConfigFile(m.loadedFiles[i])
+		if err := file.ReadInConfig(); err != nil {
+			continue
+		}
+		if value := file.GetString(key); value != "" {
+			return value
+		}
+	}
+	return ""
 }
 
 // ConfigFilePaths returns every path consulted for configuration, in ascending
@@ -302,11 +351,42 @@ func (m *Manager) BindFlags(cmd *cobra.Command) error {
 }
 
 // Get returns a value and whether it is set at all.
+//
+// A parent key's value is the map of every value beneath it, whichever layer
+// each comes from. viper's own takes the map of one layer, so a child in the
+// override layer (see applyFallbacks) would hide its siblings in the files.
 func (m *Manager) Get(key string) (any, bool) {
 	if !m.v.IsSet(key) {
 		return nil, false
 	}
-	return m.v.Get(key), true
+	value := m.v.Get(key)
+	if _, parent := value.(map[string]any); parent {
+		return m.tree(key), true
+	}
+	return value, true
+}
+
+// tree builds the map of every resolved value beneath key.
+func (m *Manager) tree(key string) map[string]any {
+	prefix := strings.ToLower(key) + "."
+	out := map[string]any{}
+	for _, leaf := range m.v.AllKeys() {
+		if !strings.HasPrefix(leaf, prefix) {
+			continue
+		}
+		parts := strings.Split(strings.TrimPrefix(leaf, prefix), ".")
+		node := out
+		for _, part := range parts[:len(parts)-1] {
+			child, ok := node[part].(map[string]any)
+			if !ok {
+				child = map[string]any{}
+				node[part] = child
+			}
+			node = child
+		}
+		node[parts[len(parts)-1]] = m.v.Get(leaf)
+	}
+	return out
 }
 
 // Explicit reports whether something other than a default supplies key: a flag
@@ -320,6 +400,12 @@ func (m *Manager) Get(key string) (any, bool) {
 func (m *Manager) Explicit(key string) bool {
 	if flag, bound := m.boundFlags[key]; bound && flag.Changed {
 		return true
+	}
+	if def, known := m.FindKeyDef(key); known && def.FallbackEnv != "" {
+		// Empty counts as unset for such a key, wherever it is set (see
+		// applyFallbacks).
+		return os.Getenv(m.EnvVarName(key)) != "" || m.fileValue(key) != "" ||
+			os.Getenv(def.FallbackEnv) != ""
 	}
 	if _, set := os.LookupEnv(m.EnvVarName(key)); set {
 		return true
@@ -335,8 +421,37 @@ func (m *Manager) UnmarshalKey(key string, target any) error {
 // GetString returns a string value, or "" when unset.
 func (m *Manager) GetString(key string) string { return m.v.GetString(key) }
 
-// GetInt returns an int value, or 0 when unset.
+// GetInt returns an int value, or 0 when unset. A value that is not a whole
+// number reads as 0 too: Int tells it apart.
 func (m *Manager) GetInt(key string) int { return m.v.GetInt(key) }
+
+// Int returns an int value, or 0 when unset, and an error for a value that is
+// not a whole number.
+//
+// viper's own coercion reads a string with a leading 0 as octal and anything it
+// cannot parse as 0, so ORBIT_AOC_DAY=08 would read as 0, which means today.
+// Strings are read in base 10 here, as people write them.
+func (m *Manager) Int(key string) (int, error) {
+	switch raw := m.v.Get(key).(type) {
+	case nil:
+		return 0, nil
+	case int:
+		return raw, nil
+	case int64:
+		return int(raw), nil
+	case uint64:
+		return int(raw), nil
+	case float64:
+		if raw == math.Trunc(raw) && math.Abs(raw) <= math.MaxInt32 {
+			return int(raw), nil
+		}
+	case string:
+		if parsed, err := strconv.Atoi(strings.TrimSpace(raw)); err == nil {
+			return parsed, nil
+		}
+	}
+	return 0, fmt.Errorf("config %s expects a whole number", key)
+}
 
 // GetBool returns a bool value, or false when unset.
 func (m *Manager) GetBool(key string) bool { return m.v.GetBool(key) }
@@ -427,11 +542,28 @@ func (m *Manager) Keys() []string {
 
 // FindKeyDef returns the definition of a key, whether registered by a command or
 // merely known to the catalog.
+//
+// Keys are matched in any case, as viper reads them: AOC.SESSION is aoc.session.
 func (m *Manager) FindKeyDef(key string) (KeyDef, bool) {
-	if def, ok := m.keyDefs[key]; ok {
+	if def, ok := m.keyDefs[strings.ToLower(key)]; ok {
 		return def, true
 	}
 	return m.catalog.Lookup(key)
+}
+
+// allKeyDefs returns every registered and catalog definition, a registered one
+// winning over the catalog's for the same key.
+func (m *Manager) allKeyDefs() []KeyDef {
+	defs := make([]KeyDef, 0, len(m.keyDefs))
+	for _, def := range m.catalog.Keys() {
+		if _, registered := m.keyDefs[def.Key]; !registered {
+			defs = append(defs, def)
+		}
+	}
+	for _, def := range m.keyDefs {
+		defs = append(defs, def)
+	}
+	return defs
 }
 
 // CatalogEntries returns every known key definition.

@@ -86,7 +86,10 @@ func open(cmd *cobra.Command, provider app.RuntimeProvider, paths []string) (*se
 	if runtime == nil {
 		return nil, errors.New("runtime is not initialized")
 	}
-	concurrency := runtime.Config.GetInt(platformconfig.KeyGitConcurrency)
+	concurrency, err := runtime.Config.Int(platformconfig.KeyGitConcurrency)
+	if err != nil {
+		return nil, exit.Usage(err)
+	}
 	if concurrency < 0 {
 		return nil, exit.Usage(errors.New("--concurrency cannot be negative"))
 	}

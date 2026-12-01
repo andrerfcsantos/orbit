@@ -3,7 +3,8 @@
 Personal tools and automations, in one Go binary: `orb`.
 
 orbit starts with git tooling: running git in every repository beneath a
-directory at once, and tagging releases. Every setting can come from a flag, an
+directory at once, and tagging releases. It also downloads Advent of Code puzzle
+inputs. Every setting can come from a flag, an
 environment variable or a config file, and `orb config` shows and sets them.
 
 ## Install
@@ -39,6 +40,8 @@ orb git branch delete ~/code -n     # list the branches older than 6 months
 orb git gc ~/code                   # collect garbage, and say how much it freed
 orb git clean ~/code/thing -n       # what git clean -ffxd would remove
 orb git release-tag                 # tag and push the next version of this repository
+orb aoc input                       # today's Advent of Code puzzle input
+orb aoc input --day 3 -o input.txt  # day 3 of the latest event, saved to a file
 ```
 
 Every command takes `--help`. `--log-level`, `--log-format` and `--log-stdout` work
@@ -72,6 +75,9 @@ git:
     push: false
 ```
 
+Numbers in a config file are read as YAML reads them: write `10`, not `010`,
+which YAML reads as octal.
+
 `orb config` lists every key with its value and the files that were loaded, so an
 unexpected value can be traced. `orb config <key>` describes a key: its flag, its
 environment variable, its default. `orb config <key> <value>` checks the value
@@ -86,6 +92,7 @@ history: export its variable or edit the file instead.
 | `log.format` | `--log-format` | `json` | `json` or `console` |
 | `log.stdout` | `--log-stdout` | `false` | Log to stdout instead of the log file |
 | `git.*` | | | See [`git`](#git--git-in-every-repository-beneath-a-directory-at-once) |
+| `aoc.*` | | | See [`aoc`](#aoc--advent-of-code-puzzle-inputs) |
 
 ## Tools
 
@@ -261,6 +268,62 @@ created and pushed.
 
 `--default`, `--remote` (on `branch delete`), `--dry-run`, `--yes`, `--version` and
 `--aggressive` say what one invocation does, so they are flags alone.
+
+### `aoc` — Advent of Code puzzle inputs
+
+```bash
+orb aoc input                           # today's input, while the event runs
+orb aoc input --day 3                   # day 3 of the latest event
+orb aoc input --day 7 --year 2019 > input.txt
+orb aoc input --day 7 -o 2026/day07/input.txt
+```
+
+**`input`** downloads a puzzle's input and prints it, or saves it to the file
+`-o`/`--output` names, creating its directory. With logs on stdout (`log.stdout`),
+the log entry would follow the input there, so `-o` is needed. `--day` and
+`--year` name the puzzle:
+
+- With neither, it's today's puzzle, while the event runs. Outside it, give the day.
+- With `--day` alone, the year is the latest event's to have started: this year's
+  in December, last year's from January to November.
+- With `--year` alone, it's today's puzzle if that year's event is running. For
+  any other year, give the day too.
+
+Advent of Code has run since 2015: from December 1 to 25 until 2024, and from
+December 1 to 12 since 2025. Puzzles unlock at midnight US Eastern time (05:00
+UTC), so "today" is the day in New York. orb refuses a puzzle that doesn't exist or
+hasn't unlocked yet without asking Advent of Code.
+If your clock runs a little ahead of Advent of Code's, a puzzle can look unlocked
+to orb before the site has it; orb says so when that happens.
+
+Inputs differ for each user, so orb downloads yours with the session cookie of
+your Advent of Code login: copy the `session` cookie from your browser once you're
+logged in. Give it in one of these ways, highest precedence first:
+
+1. `ORBIT_AOC_SESSION`
+2. `aoc.session` in a config file
+3. `AOC_SESSION`, which other Advent of Code tools read, when neither of the
+   above is set
+
+Keep `aoc.session` in your user config file or the environment, never in a local
+`./.orbit/config/config.yaml`: solution repositories are often public, and a
+session committed there lets anyone use your login.
+
+The session is a secret, so it has no flag, and `orb config` prints it masked. When
+Advent of Code refuses it, it has usually expired: log in again and copy the new
+one. `orb config aoc.session ""` clears the session saved in your user config
+file, after which the next source is used: another config file's session, or
+else `AOC_SESSION`.
+
+| Key | Flag | Default |
+| --- | --- | --- |
+| `aoc.session` | none: `ORBIT_AOC_SESSION`, `AOC_SESSION`, or a config file | none |
+| `aoc.year` | `--year` | `0`: the latest event |
+| `aoc.day` | `--day` | `0`: today's puzzle |
+
+`aoc.year` (not `aoc.session`) in a local config file
+(`./.orbit/config/config.yaml`) suits a directory of solutions for one event: `orb aoc input --day 3` there downloads that
+event's day 3, and `orb aoc input` downloads today's puzzle while that event runs. `--output` says what one invocation does, so it is a flag alone.
 
 ## Logging
 
