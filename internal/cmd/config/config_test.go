@@ -130,3 +130,53 @@ func TestOrdinaryKeysCanStillBeSet(t *testing.T) {
 		t.Errorf("the confirmation should show the value, got %q", out.String())
 	}
 }
+
+// viper reads keys in any case, and a parent key as a map of its children, so
+// either way of asking must still mask the secret.
+func TestSecretsAreMaskedHoweverTheyAreAskedFor(t *testing.T) {
+	const value = "DUMMY-not-a-real-session"
+	t.Setenv("ORBIT_AOC_SESSION", value)
+	t.Setenv("AOC_SESSION", value)
+	manager := newTestManager(t)
+	if err := manager.Init(); err != nil {
+		t.Fatal(err)
+	}
+	service := appconfig.Service{Manager: manager}
+
+	for _, key := range []string{"aoc.session", "AOC.SESSION", "Aoc.Session", "aoc", "AOC"} {
+		var out bytes.Buffer
+		if err := show(&out, styles.For(&out), service, key); err != nil {
+			t.Fatalf("show(%q) = %v", key, err)
+		}
+		if strings.Contains(out.String(), value) {
+			t.Errorf("orb config %s printed the secret:\n%s", key, out.String())
+		}
+	}
+
+	var out bytes.Buffer
+	if err := list(&out, styles.For(&out), service); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(out.String(), value) {
+		t.Errorf("orb config printed the secret:\n%s", out.String())
+	}
+}
+
+func TestSecretsCannotBeSetFromTheCommandLineInAnyCase(t *testing.T) {
+	const value = "DUMMY-not-a-real-session"
+	for _, key := range []string{"AOC.SESSION", "aoc"} {
+		var out bytes.Buffer
+		err := set(&out, styles.For(&out), appconfig.Service{Manager: newTestManager(t)}, key, value, true)
+		if err == nil || strings.Contains(err.Error(), value) || strings.Contains(out.String(), value) {
+			t.Errorf("orb config %s <secret> --allow-unknown: err %v, out %q", key, err, out.String())
+		}
+	}
+}
+
+func TestSessionAndCookieShapedKeysAreMasked(t *testing.T) {
+	for _, key := range []string{"other.session", "vendor.session-id", "site.cookie"} {
+		if !isSecret(serviceWithNoCatalog(), key) {
+			t.Errorf("%q was not treated as a secret", key)
+		}
+	}
+}

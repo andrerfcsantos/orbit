@@ -91,6 +91,10 @@ const secretMask = "••••••"
 // config file whose definitions are not loaded -- without this, a key would be
 // masked or not depending on which command was invoked.
 func display(service appconfig.Service, key string, value any, allowEmptyNote bool) string {
+	// A parent key reads as a map of its children, secrets among them.
+	if children, ok := value.(map[string]any); ok {
+		return fmt.Sprintf("%v", masked(service, key, children))
+	}
 	if !isSecret(service, key) {
 		return fmt.Sprintf("%v", value)
 	}
@@ -98,6 +102,37 @@ func display(service appconfig.Service, key string, value any, allowEmptyNote bo
 		return "(not set)"
 	}
 	return secretMask
+}
+
+// masked copies the children of key, masking each that is secret.
+func masked(service appconfig.Service, key string, children map[string]any) map[string]any {
+	out := make(map[string]any, len(children))
+	for name, value := range children {
+		child := key + "." + name
+		if nested, ok := value.(map[string]any); ok {
+			out[name] = masked(service, child, nested)
+		} else if isSecret(service, child) {
+			out[name] = secretMask
+		} else {
+			out[name] = value
+		}
+	}
+	return out
+}
+
+// secretWithin returns the secret the catalog declares that key is, or that it
+// is the parent of, which setting it would replace.
+func secretWithin(service appconfig.Service, key string) (string, bool) {
+	if def, known := service.Describe(key); known {
+		return def.Key, def.Secret
+	}
+	prefix := strings.ToLower(key) + "."
+	for _, def := range service.Catalog() {
+		if def.Secret && strings.HasPrefix(strings.ToLower(def.Key), prefix) {
+			return def.Key, true
+		}
+	}
+	return "", false
 }
 
 // secretHints match an unknown key that looks like a credential. Matched against
@@ -111,6 +146,7 @@ func display(service appconfig.Service, key string, value any, allowEmptyNote bo
 // print in clear.
 var secretHints = []string{
 	"password", "passwd", "pwd", "secret", "token", "credential", "apikey", ".key", ".user",
+	"session", "cookie",
 }
 
 func isSecret(service appconfig.Service, key string) bool {
@@ -209,8 +245,12 @@ func set(out io.Writer, s styles.Styles, service appconfig.Service, key, value s
 	// write a key like future.key that orbit has no reason to think is a
 	// credential. Clearing is allowed either way, since an empty value reveals
 	// nothing.
-	if def, known := service.Describe(key); known && def.Secret && value != "" {
-		return exit.Usage(secretValueError(service, key))
+	if secret, ok := secretWithin(service, key); ok && value != "" {
+		if !strings.EqualFold(secret, key) {
+			return exit.Usage(fmt.Errorf("%s holds %s, a secret, so it cannot be set from the "+
+				"command line: set its other keys one at a time", key, secret))
+		}
+		return exit.Usage(secretValueError(service, secret))
 	}
 
 	if err := service.Set(key, value, allowUnknown); err != nil {

@@ -510,8 +510,10 @@ func (m *Manager) Keys() []string {
 
 // FindKeyDef returns the definition of a key, whether registered by a command or
 // merely known to the catalog.
+//
+// Keys are matched in any case, as viper reads them: AOC.SESSION is aoc.session.
 func (m *Manager) FindKeyDef(key string) (KeyDef, bool) {
-	if def, ok := m.keyDefs[key]; ok {
+	if def, ok := m.keyDefs[strings.ToLower(key)]; ok {
 		return def, true
 	}
 	return m.catalog.Lookup(key)
