@@ -18,6 +18,10 @@ make build                          # bin/orb, version stamped in
 make release-snapshot               # every release archive into dist/, publishing nothing
 ```
 
+On Windows, `.\make <target>` runs the same targets through `make.cmd` and
+`scripts/make.ps1`. A target added or changed in the Makefile changes there too, and
+`scripts/build.sh` and `scripts/build.ps1` stay in step.
+
 The git tests create real repositories in temp directories and take about a minute.
 
 ## Layout

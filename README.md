@@ -360,6 +360,24 @@ make deps-upgrade                 # every module to its latest version
 make release-snapshot             # every release archive, locally into dist/
 ```
 
+On Windows, `.\make` runs the same targets with nothing to install: `make.cmd` runs
+`scripts\make.ps1` with the PowerShell that ships with Windows (or PowerShell 7, if
+installed), from PowerShell or cmd, whatever the execution policy. Settings are
+given as with make, or listed after `run`:
+
+```powershell
+.\make                            # list every target and setting
+.\make check                      # what CI runs
+.\make run git list $HOME\code    # run the CLI from source
+.\make release-tag BUMP=patch
+```
+
+`.\make test-race` (and so `.\make check`) needs a C compiler for the race
+detector, such as `winget install BrechtSanders.WinLibs.POSIX.UCRT`. The
+`.gitattributes` file checks text files out with LF line endings, which gofmt
+requires. A clone made before it existed keeps CRLF files until re-checked out:
+`git rm -r --cached -q . && git reset --hard` (this discards uncommitted changes).
+
 [docs/architecture.md](docs/architecture.md) describes how the code is laid out,
 and how to add a tool.
 
@@ -368,7 +386,8 @@ and how to add a tool.
 `orb version` prints the version, commit and build date stamped into the binary at
 link time (`-X main.version=... -X main.commit=... -X main.date=...`):
 
-- `make build` and `make install` (through `scripts/build.sh`) stamp
+- `make build` and `make install` (through `scripts/build.sh`, or
+  `scripts\build.ps1` on Windows) stamp
   `git describe --tags --always --dirty`, so a build between releases reads
   `v0.3.0-4-g1f2e3d4`, and one with uncommitted changes ends in `-dirty`.
 - GoReleaser stamps the release's tag.

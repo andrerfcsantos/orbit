@@ -173,7 +173,7 @@ for command output. `--log-stdout` (`ORBIT_LOG_STDOUT=true`) switches to stdout.
 
 `cmd/orb/main.go` holds `version`, `commit` and `date` variables, set at link time
 with `-ldflags -X`, by `scripts/build.sh` (which `make build` and `make install`
-call) from `git describe`, and by GoReleaser from the release tag. An unstamped
+call), or its Windows twin `scripts/build.ps1`, from `git describe`, and by GoReleaser from the release tag. An unstamped
 build reports `dev`, `none` and `unknown`. They reach `orb version` through
 `bootstrap.Inputs` and `app.Runtime`, as a `build.Info`: a fixed, three-field type,
 so what it discloses can't be widened by accident.
