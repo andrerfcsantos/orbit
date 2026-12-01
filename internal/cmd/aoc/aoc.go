@@ -8,6 +8,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"syscall"
+	"time"
 
 	"github.com/andrerfcsantos/orbit/internal/app"
 	appaoc "github.com/andrerfcsantos/orbit/internal/app/aoc"
@@ -96,11 +97,17 @@ func newInput(provider app.RuntimeProvider) *cobra.Command {
 			}
 			session := platformaoc.CleanSession(runtime.Config.GetString(platformconfig.KeyAOCSession))
 
-			service := appaoc.Service{Inputs: platformaoc.Client{
-				BaseURL:   baseURL,
-				Session:   session,
-				UserAgent: userAgent(runtime),
-			}}
+			// One clock reading, so the puzzle checked is the one downloaded, even
+			// across midnight.
+			now := time.Now()
+			service := appaoc.Service{
+				Inputs: platformaoc.Client{
+					BaseURL:   baseURL,
+					Session:   session,
+					UserAgent: userAgent(runtime),
+				},
+				Now: func() time.Time { return now },
+			}
 			if _, err := service.Puzzle(year, day); err != nil {
 				return failure(err)
 			}
