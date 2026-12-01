@@ -75,6 +75,9 @@ git:
     push: false
 ```
 
+Numbers in a config file are read as YAML reads them: write `10`, not `010`,
+which YAML reads as octal.
+
 `orb config` lists every key with its value and the files that were loaded, so an
 unexpected value can be traced. `orb config <key>` describes a key: its flag, its
 environment variable, its default. `orb config <key> <value>` checks the value

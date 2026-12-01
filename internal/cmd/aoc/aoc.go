@@ -105,8 +105,10 @@ func newInput(provider app.RuntimeProvider) *cobra.Command {
 				return failure(err)
 			}
 			if session == "" {
-				return exit.Fail(errors.New("no Advent of Code session to download the input with: " +
-					"export ORBIT_AOC_SESSION or AOC_SESSION, or set aoc.session in a config file"))
+				return exit.Fail(fmt.Errorf("no Advent of Code session to download the input with: "+
+					"export ORBIT_AOC_SESSION or AOC_SESSION, or set aoc.session in your user config file, %s "+
+					"(not in a repository's ./.orbit/config, where it could be committed)",
+					runtime.Config.UserConfigFile()))
 			}
 
 			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
