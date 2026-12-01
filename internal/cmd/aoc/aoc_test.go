@@ -232,3 +232,55 @@ func TestTheSessionHasNoFlag(t *testing.T) {
 		t.Fatalf("err %v", got.err)
 	}
 }
+
+func TestInputReadsADayFromTheEnvironmentInBaseTen(t *testing.T) {
+	t.Setenv("ORBIT_AOC_SESSION", session)
+	t.Setenv("ORBIT_AOC_DAY", "08")
+	t.Setenv("ORBIT_AOC_YEAR", " 2019 ")
+	var asked string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked = r.URL.Path
+		fmt.Fprint(w, "input\n")
+	}))
+	t.Cleanup(srv.Close)
+	previous := baseURL
+	baseURL = srv.URL
+	t.Cleanup(func() { baseURL = previous })
+
+	if got := run(t, "aoc", "input"); got.err != nil || asked != "/2019/day/8/input" {
+		t.Fatalf("asked for %q, err %v", asked, got.err)
+	}
+}
+
+func TestInputRefusesADayItCannotRead(t *testing.T) {
+	t.Setenv("ORBIT_AOC_SESSION", session)
+	t.Setenv("ORBIT_AOC_DAY", "three")
+	requests := server(t, http.StatusOK, "input\n")
+
+	got := run(t, "aoc", "input", "--year", "2020")
+	if code(got.err) != exit.UsageCode || !strings.Contains(got.err.Error(), "aoc.day") || strings.Contains(got.err.Error(), "three") {
+		t.Fatalf("err %v", got.err)
+	}
+	if requests.Load() != 0 {
+		t.Errorf("%d requests were sent", requests.Load())
+	}
+}
+
+func TestInputReadsADayFlagInBaseTen(t *testing.T) {
+	t.Setenv("ORBIT_AOC_SESSION", session)
+	var asked string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked = r.URL.Path
+		fmt.Fprint(w, "input\n")
+	}))
+	t.Cleanup(srv.Close)
+	previous := baseURL
+	baseURL = srv.URL
+	t.Cleanup(func() { baseURL = previous })
+
+	for flag, want := range map[string]string{"08": "/2020/day/8/input", "010": "/2020/day/10/input"} {
+		if got := run(t, "aoc", "input", "--year", "2020", "--day", flag); got.err != nil || asked != want {
+			t.Errorf("--day %s asked for %q, err %v; want %s", flag, asked, got.err, want)
+		}
+	}
+}

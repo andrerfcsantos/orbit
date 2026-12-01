@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"sort"
@@ -368,17 +369,16 @@ func (m *Manager) Explicit(key string) bool {
 	if flag, bound := m.boundFlags[key]; bound && flag.Changed {
 		return true
 	}
+	if def, known := m.FindKeyDef(key); known && def.FallbackEnv != "" {
+		// Empty counts as unset for such a key, wherever it is set (see
+		// applyFallbacks).
+		return os.Getenv(m.EnvVarName(key)) != "" || m.fileValue(key) != "" ||
+			os.Getenv(def.FallbackEnv) != ""
+	}
 	if _, set := os.LookupEnv(m.EnvVarName(key)); set {
 		return true
 	}
-	if m.v.InConfig(key) {
-		return true
-	}
-	if def, known := m.FindKeyDef(key); known && def.FallbackEnv != "" {
-		value, set := os.LookupEnv(def.FallbackEnv)
-		return set && value != ""
-	}
-	return false
+	return m.v.InConfig(key)
 }
 
 // UnmarshalKey decodes a structured value, such as a list, into target.
@@ -389,8 +389,37 @@ func (m *Manager) UnmarshalKey(key string, target any) error {
 // GetString returns a string value, or "" when unset.
 func (m *Manager) GetString(key string) string { return m.v.GetString(key) }
 
-// GetInt returns an int value, or 0 when unset.
+// GetInt returns an int value, or 0 when unset. A value that is not a whole
+// number reads as 0 too: Int tells it apart.
 func (m *Manager) GetInt(key string) int { return m.v.GetInt(key) }
+
+// Int returns an int value, or 0 when unset, and an error for a value that is
+// not a whole number.
+//
+// viper's own coercion reads a string with a leading 0 as octal and anything it
+// cannot parse as 0, so ORBIT_AOC_DAY=08 would read as 0, which means today.
+// Strings are read in base 10 here, as people write them.
+func (m *Manager) Int(key string) (int, error) {
+	switch raw := m.v.Get(key).(type) {
+	case nil:
+		return 0, nil
+	case int:
+		return raw, nil
+	case int64:
+		return int(raw), nil
+	case uint64:
+		return int(raw), nil
+	case float64:
+		if raw == math.Trunc(raw) && math.Abs(raw) <= math.MaxInt32 {
+			return int(raw), nil
+		}
+	case string:
+		if parsed, err := strconv.Atoi(strings.TrimSpace(raw)); err == nil {
+			return parsed, nil
+		}
+	}
+	return 0, fmt.Errorf("config %s expects a whole number", key)
+}
 
 // GetBool returns a bool value, or false when unset.
 func (m *Manager) GetBool(key string) bool { return m.v.GetBool(key) }

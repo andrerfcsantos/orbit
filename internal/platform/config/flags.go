@@ -1,6 +1,8 @@
 package config
 
 import (
+	"errors"
+	"strconv"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -24,7 +26,7 @@ func (m *Manager) RegisterStringFlag(cmd *cobra.Command, def KeyDef) {
 // RegisterIntFlag adds an int flag for def to cmd and registers the key.
 func (m *Manager) RegisterIntFlag(cmd *cobra.Command, def KeyDef) {
 	value, _ := def.Default.(int)
-	cmd.Flags().IntP(def.FlagName, def.Shorthand, value, def.Description)
+	cmd.Flags().VarP(newDecimalInt(value), def.FlagName, def.Shorthand, def.Description)
 	m.RegisterKeys(cmd, def)
 }
 
@@ -52,7 +54,7 @@ func (m *Manager) RegisterPersistentStringFlag(cmd *cobra.Command, def KeyDef) {
 // RegisterPersistentIntFlag adds an inheritable int flag and registers the key.
 func (m *Manager) RegisterPersistentIntFlag(cmd *cobra.Command, def KeyDef) {
 	value, _ := def.Default.(int)
-	cmd.PersistentFlags().IntP(def.FlagName, def.Shorthand, value, def.Description)
+	cmd.PersistentFlags().VarP(newDecimalInt(value), def.FlagName, def.Shorthand, def.Description)
 	m.RegisterKeys(cmd, def)
 }
 
@@ -69,3 +71,26 @@ func (m *Manager) RegisterPersistentBoolFlag(cmd *cobra.Command, def KeyDef) {
 	cmd.PersistentFlags().BoolP(def.FlagName, def.Shorthand, value, def.Description)
 	m.RegisterKeys(cmd, def)
 }
+
+// decimalInt is an int flag read in base 10. pflag's own reads a leading 0 as
+// octal, so --day 08 would be refused and --day 010 read as 8.
+type decimalInt int
+
+func newDecimalInt(value int) *decimalInt {
+	v := decimalInt(value)
+	return &v
+}
+
+func (d *decimalInt) Set(s string) error {
+	parsed, err := strconv.Atoi(s)
+	if err != nil {
+		return errors.New("must be a whole number")
+	}
+	*d = decimalInt(parsed)
+	return nil
+}
+
+func (d *decimalInt) String() string { return strconv.Itoa(int(*d)) }
+
+// Type is "int", so viper reads the flag as one.
+func (d *decimalInt) Type() string { return "int" }

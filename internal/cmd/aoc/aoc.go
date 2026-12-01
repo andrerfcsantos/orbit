@@ -85,8 +85,14 @@ func newInput(provider app.RuntimeProvider) *cobra.Command {
 			if runtime == nil {
 				return errors.New("runtime is not initialized")
 			}
-			year := runtime.Config.GetInt(platformconfig.KeyAOCYear)
-			day := runtime.Config.GetInt(platformconfig.KeyAOCDay)
+			year, err := runtime.Config.Int(platformconfig.KeyAOCYear)
+			if err != nil {
+				return exit.Usage(err)
+			}
+			day, err := runtime.Config.Int(platformconfig.KeyAOCDay)
+			if err != nil {
+				return exit.Usage(err)
+			}
 			session := runtime.Config.GetString(platformconfig.KeyAOCSession)
 
 			service := appaoc.Service{Inputs: platformaoc.Client{
