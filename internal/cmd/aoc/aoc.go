@@ -104,6 +104,11 @@ func newInput(provider app.RuntimeProvider) *cobra.Command {
 			if _, err := service.Puzzle(year, day); err != nil {
 				return failure(err)
 			}
+			toStdout := output == "" || output == "-"
+			if toStdout && runtime.Config.GetBool(platformconfig.KeyLogStdout) {
+				return exit.Usage(errors.New("logs go to stdout (log.stdout), so the log entry would " +
+					"end up in the input: save it with --output instead"))
+			}
 			if session == "" {
 				return exit.Fail(fmt.Errorf("no Advent of Code session to download the input with: "+
 					"export ORBIT_AOC_SESSION or AOC_SESSION, or set aoc.session in your user config file, %s "+
@@ -118,7 +123,7 @@ func newInput(provider app.RuntimeProvider) *cobra.Command {
 				return failure(err)
 			}
 
-			if output == "" || output == "-" {
+			if toStdout {
 				logging.AddFields(cmd.Context(), zap.String("aoc.output", "stdout"))
 				_, err := cmd.OutOrStdout().Write(input.Data)
 				return err

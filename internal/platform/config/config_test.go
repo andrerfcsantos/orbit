@@ -630,6 +630,17 @@ func TestAnEmptyValueInAFileDoesNotHideALowerFile(t *testing.T) {
 	if got := m.GetString(def.Key); got != "users" {
 		t.Fatalf("got %q, want the user file's", got)
 	}
+
+	// YAML reads a bare `session:` as null, which hides the lower value too.
+	if err := os.WriteFile(local, []byte("tool:\n  session:\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Init(); err != nil {
+		t.Fatal(err)
+	}
+	if got := m.GetString(def.Key); got != "users" {
+		t.Fatalf("with a null in the local file: %q, want the user file's", got)
+	}
 }
 
 // A credential on a command line lands in shell history and the process list.

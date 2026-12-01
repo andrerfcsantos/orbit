@@ -178,11 +178,12 @@ func (m *Manager) Init() error {
 // applyFallbacks puts each key's fallback variable in the defaults layer: below
 // the config files, above the declared default.
 //
-// For a flagless key, an empty value in a config file, as `orb config <key> ""`
-// leaves it, counts as unset, as an empty ORBIT_* variable does: a lower file's
-// value is used, or else the fallback. That takes viper's override layer, which
-// would outrank a flag, hence flagless keys alone. An ORBIT_* variable that is
-// set already shows in GetString, so it is never overridden.
+// For a flagless key, an empty or null value in a config file, as
+// `orb config <key> ""` leaves it, counts as unset, as an empty ORBIT_* variable
+// does: a lower file's value is used, or else the fallback. viper's merge lets
+// the higher file's value hide the lower ones, so the value is set in viper's
+// override layer, which would outrank a flag: hence flagless keys alone. A set
+// ORBIT_* variable outranks every file, so it is left to win.
 func (m *Manager) applyFallbacks() {
 	for _, def := range m.allKeyDefs() {
 		if def.FallbackEnv == "" {
@@ -192,14 +193,14 @@ func (m *Manager) applyFallbacks() {
 		if fallback != "" {
 			m.v.SetDefault(def.Key, fallback)
 		}
-		if def.FlagName != "" || !m.v.InConfig(def.Key) || m.v.GetString(def.Key) != "" {
+		if def.FlagName != "" || os.Getenv(m.EnvVarName(def.Key)) != "" {
 			continue
 		}
 		value := m.fileValue(def.Key)
 		if value == "" {
 			value = fallback
 		}
-		if value != "" {
+		if value != "" && m.v.GetString(def.Key) != value {
 			m.v.Set(def.Key, value)
 		}
 	}

@@ -43,9 +43,19 @@ type Client struct {
 }
 
 // CleanSession returns the value of a session cookie as it may have been
-// copied: with spaces around it, or with the cookie's name.
+// copied: with spaces or quotes around it, with the cookie's name, or as the
+// whole Cookie header, other cookies and all.
 func CleanSession(session string) string {
-	return strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(session), "session="))
+	parts := strings.Split(session, ";")
+	value := parts[0]
+	for _, part := range parts {
+		if part = strings.TrimSpace(part); strings.HasPrefix(part, "session=") {
+			value = part
+			break
+		}
+	}
+	value = strings.TrimPrefix(strings.TrimSpace(value), "session=")
+	return strings.TrimSpace(strings.Trim(strings.TrimSpace(value), `"`))
 }
 
 // Input downloads the puzzle input of a day of an event.

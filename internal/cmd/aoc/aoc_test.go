@@ -298,3 +298,22 @@ func TestInputTreatsABlankSessionAsNone(t *testing.T) {
 		t.Errorf("%d requests were sent", requests.Load())
 	}
 }
+
+// With logs on stdout, the canonical entry would follow the input there.
+func TestInputRefusesStdoutWhenLogsGoThere(t *testing.T) {
+	t.Setenv("ORBIT_AOC_SESSION", session)
+	t.Setenv("ORBIT_LOG_STDOUT", "true")
+	requests := server(t, http.StatusOK, "input\n")
+
+	got := run(t, "aoc", "input", "--year", "2020", "--day", "1")
+	if code(got.err) != exit.UsageCode || !strings.Contains(got.err.Error(), "--output") {
+		t.Fatalf("err %v", got.err)
+	}
+	if requests.Load() != 0 {
+		t.Errorf("%d requests were sent", requests.Load())
+	}
+	path := filepath.Join(t.TempDir(), "input.txt")
+	if got := run(t, "aoc", "input", "--year", "2020", "--day", "1", "-o", path); got.err != nil {
+		t.Fatalf("with --output: %v", got.err)
+	}
+}

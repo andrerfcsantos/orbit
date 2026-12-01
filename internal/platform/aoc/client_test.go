@@ -76,3 +76,19 @@ func TestInputDoesNotFollowARedirect(t *testing.T) {
 		t.Error("the redirect was followed")
 	}
 }
+
+func TestCleanSession(t *testing.T) {
+	for pasted, want := range map[string]string{
+		"abc123":                              "abc123",
+		" session=abc123\n":                   "abc123",
+		`"abc123"`:                            "abc123",
+		"session=abc123; _ga=GA1.2.3":         "abc123",
+		"_ga=GA1.2.3; session=abc123; _gid=x": "abc123",
+		"session=":                            "",
+		"  ":                                  "",
+	} {
+		if got := CleanSession(pasted); got != want {
+			t.Errorf("CleanSession(%q) = %q, want %q", pasted, got, want)
+		}
+	}
+}

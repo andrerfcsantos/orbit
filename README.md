@@ -279,8 +279,9 @@ orb aoc input --day 7 -o 2026/day07/input.txt
 ```
 
 **`input`** downloads a puzzle's input and prints it, or saves it to the file
-`-o`/`--output` names, creating its directory. `--day` and `--year` name the
-puzzle:
+`-o`/`--output` names, creating its directory. With logs on stdout (`log.stdout`),
+the log entry would follow the input there, so `-o` is needed. `--day` and
+`--year` name the puzzle:
 
 - With neither, it's today's puzzle, while the event runs. Outside it, give the day.
 - With `--day` alone, the year is the latest event's to have started: this year's

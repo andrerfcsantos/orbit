@@ -46,8 +46,8 @@ type KeyDef struct {
 	// supplies the key when no flag, ORBIT_* variable or config file does, such
 	// as AOC_SESSION, which other tools already read. It ranks above the default
 	// alone, so a setting made for orbit always wins over one made for them. An
-	// empty value set for orbit is no setting: it falls back too, for a key with
-	// no flag.
+	// empty or null value set for orbit is no setting: it falls back too, for a
+	// key with no flag.
 	FallbackEnv string
 }
 
