@@ -301,6 +301,10 @@ logged in. Give it in one of these ways, highest precedence first:
 3. `AOC_SESSION`, which other Advent of Code tools read, when neither of the
    above is set
 
+Keep `aoc.session` in your user config file or the environment, never in a local
+`./.orbit/config/config.yaml`: solution repositories are often public, and a
+session committed there lets anyone use your login.
+
 The session is a secret, so it has no flag, and `orb config` prints it masked. When
 Advent of Code refuses it, it has usually expired: log in again and copy the new
 one. `orb config aoc.session ""` clears the session saved in your user config
@@ -313,8 +317,8 @@ else `AOC_SESSION`.
 | `aoc.year` | `--year` | `0`: the latest event |
 | `aoc.day` | `--day` | `0`: today's puzzle |
 
-`aoc.year` in a local config file (`./.orbit/config/config.yaml`) suits a
-directory of solutions for one event: `orb aoc input --day 3` there downloads that
+`aoc.year` (not `aoc.session`) in a local config file
+(`./.orbit/config/config.yaml`) suits a directory of solutions for one event: `orb aoc input --day 3` there downloads that
 event's day 3, and `orb aoc input` downloads today's puzzle while that event runs. `--output` says what one invocation does, so it is a flag alone.
 
 ## Logging

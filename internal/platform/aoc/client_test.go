@@ -49,3 +49,30 @@ func TestInputNeedsASession(t *testing.T) {
 		t.Fatal("Input() with no session succeeded")
 	}
 }
+
+func TestInputDoesNotFollowARedirect(t *testing.T) {
+	var followed bool
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		followed = true
+		_, _ = w.Write([]byte("<html>log in</html>"))
+	}))
+	defer target.Close()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, target.URL+"/login", http.StatusFound)
+	}))
+	defer server.Close()
+
+	for _, client := range []Client{
+		{BaseURL: server.URL, Session: "abc123"},
+		{BaseURL: server.URL, Session: "abc123", HTTP: &http.Client{}},
+	} {
+		_, err := client.Input(context.Background(), 2023, 7)
+		var status *StatusError
+		if !errors.As(err, &status) || status.Code != http.StatusFound {
+			t.Errorf("Input() error = %v, want a 302 StatusError", err)
+		}
+	}
+	if followed {
+		t.Error("the redirect was followed")
+	}
+}

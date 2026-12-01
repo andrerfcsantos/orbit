@@ -30,8 +30,9 @@ unlock at midnight US Eastern time.`
 
 const sessionHelp = `The input is your own, so orb downloads it as you: with the session cookie of
 your Advent of Code login. Copy it from your browser, and export it as
-ORBIT_AOC_SESSION, or set aoc.session in a config file. AOC_SESSION, which other
-Advent of Code tools read, is used when neither is set.`
+ORBIT_AOC_SESSION, or set aoc.session in your user config file (not in a
+repository's ./.orbit/config, where it could be committed). AOC_SESSION, which
+other Advent of Code tools read, is used when neither is set.`
 
 // baseURL is where inputs are downloaded from. Tests point it at a local server.
 var baseURL = platformaoc.BaseURL
