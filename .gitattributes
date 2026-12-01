@@ -1,0 +1,7 @@
+# LF everywhere, whatever core.autocrlf says: gofmt rejects CRLF, and bash
+# can't run a script with CRLF line endings.
+* text=auto eol=lf
+
+# cmd.exe misreads batch files with LF line endings.
+*.cmd text eol=crlf
+*.bat text eol=crlf

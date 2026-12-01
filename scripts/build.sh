@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #
 # Build the orb binary, with its version stamped in.
+# scripts/build.ps1 is its PowerShell twin, for Windows: keep the two in step.
 #
 # Usage: scripts/build.sh [options] [-- extra go build args...]
 #
@@ -38,7 +39,7 @@ while [[ $# -gt 0 ]]; do
       break
       ;;
     -h | --help)
-      sed -n '2,12p' "${BASH_SOURCE[0]}" >&2
+      sed -n '2,13p' "${BASH_SOURCE[0]}" >&2
       exit 0
       ;;
     *)

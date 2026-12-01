@@ -4,6 +4,9 @@
 # rather than restating what it does, so `make build` and `scripts/build.sh`
 # cannot drift apart. Run `make` or `make help` to list the targets.
 #
+# On Windows, make.cmd runs the same targets from scripts/make.ps1: change a target
+# there too.
+#
 # Variables can be overridden on the command line, e.g.
 #   make run ARGS="git list ~/code"
 #   make release-tag BUMP=patch
