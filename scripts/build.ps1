@@ -48,32 +48,36 @@ function Get-GitValue {
     return "$($out[0])".Trim()
 }
 
-$rootDir = Split-Path -Parent $PSScriptRoot
-Set-Location $rootDir
+# The caller's location is restored, as build.sh's cd ends with its subshell.
+Push-Location (Split-Path -Parent $PSScriptRoot)
+try {
+    $exe = (& go env GOEXE)
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    if (-not $Output) { $Output = if ($env:OUTPUT) { $env:OUTPUT } else { Join-Path 'bin' "orb$exe" } }
 
-$exe = (& go env GOEXE)
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-if (-not $Output) { $Output = if ($env:OUTPUT) { $env:OUTPUT } else { Join-Path 'bin' "orb$exe" } }
+    # Build metadata stamped into the binary, so `orb version` can say which commit
+    # it was built from.
+    $version = if ($env:VERSION) { $env:VERSION } else { Get-GitValue @('describe', '--tags', '--always', '--dirty') 'dev' }
+    $commit = if ($env:COMMIT) { $env:COMMIT } else { Get-GitValue @('rev-parse', '--short', 'HEAD') 'none' }
+    $date = if ($env:DATE) { $env:DATE } else {
+        [DateTime]::UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture)
+    }
 
-# Build metadata stamped into the binary, so `orb version` can say which commit
-# it was built from.
-$version = if ($env:VERSION) { $env:VERSION } else { Get-GitValue @('describe', '--tags', '--always', '--dirty') 'dev' }
-$commit = if ($env:COMMIT) { $env:COMMIT } else { Get-GitValue @('rev-parse', '--short', 'HEAD') 'none' }
-$date = if ($env:DATE) { $env:DATE } else {
-    [DateTime]::UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture)
+    $ldflags = "-s -w -X main.version=$version -X main.commit=$commit -X main.date=$date"
+
+    Write-Host "==> building $Output (version=$version commit=$commit)"
+    $outputDir = Split-Path -Parent $Output
+    if ($outputDir) { New-Item -ItemType Directory -Force -Path $outputDir | Out-Null }
+    Invoke-Native go (@('build', '-trimpath', '-ldflags', $ldflags, '-o', $Output) + $GoBuildArgs + @('./cmd/orb'))
+    Write-Host "==> built $Output"
+
+    if ($Install) {
+        Invoke-Native go @('install', '-trimpath', '-ldflags', $ldflags, './cmd/orb')
+        $binDir = (& go env GOBIN)
+        if (-not $binDir) { $binDir = Join-Path ((& go env GOPATH) -split [IO.Path]::PathSeparator)[0] 'bin' }
+        Write-Host "==> installed $(Join-Path $binDir "orb$exe")"
+    }
 }
-
-$ldflags = "-s -w -X main.version=$version -X main.commit=$commit -X main.date=$date"
-
-Write-Host "==> building $Output (version=$version commit=$commit)"
-$outputDir = Split-Path -Parent $Output
-if ($outputDir) { New-Item -ItemType Directory -Force -Path $outputDir | Out-Null }
-Invoke-Native go (@('build', '-trimpath', '-ldflags', $ldflags, '-o', $Output) + $GoBuildArgs + @('./cmd/orb'))
-Write-Host "==> built $Output"
-
-if ($Install) {
-    Invoke-Native go @('install', '-trimpath', '-ldflags', $ldflags, './cmd/orb')
-    $binDir = (& go env GOBIN)
-    if (-not $binDir) { $binDir = Join-Path ((& go env GOPATH) -split [IO.Path]::PathSeparator)[0] 'bin' }
-    Write-Host "==> installed $(Join-Path $binDir "orb$exe")"
+finally {
+    Pop-Location
 }

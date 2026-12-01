@@ -55,6 +55,9 @@ function Format-Arg([string]$Value) {
 function Invoke-Step {
     param([string]$Command, [string[]]$Arguments = @())
     Write-Host (@($Command) + @($Arguments | ForEach-Object { Format-Arg $_ }) -join ' ')
+    if (-not (Get-Command $Command -ErrorAction SilentlyContinue)) {
+        throw [TaskFailure]::new("$Command not found: install it, or add it to PATH")
+    }
     # The exit code says whether it failed: Windows PowerShell would make a
     # redirected stderr line fatal under 'Stop'.
     $ErrorActionPreference = 'Continue'

@@ -373,6 +373,10 @@ given as with make, or listed after `run`:
 .\make release-tag BUMP=patch
 ```
 
+Arguments pass through cmd.exe on the way, so one holding `& | < > ^ %`, or of the
+form `-name:value`, can be mangled. From PowerShell, `scripts\make.ps1` takes the same
+arguments directly, if the execution policy lets scripts run.
+
 `.\make test-race` (and so `.\make check`) needs a C compiler for the race
 detector, such as `winget install BrechtSanders.WinLibs.POSIX.UCRT`. The
 `.gitattributes` file checks text files out with LF line endings, which gofmt
