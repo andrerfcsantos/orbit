@@ -362,10 +362,12 @@ against the checksum go.dev lists, then:
 
 - **Linux:** unpacks Go's archive into `/usr/local/go`, using `sudo` if it needs to.
   The old Go is replaced only once the new one is unpacked and checked, so a failed
-  install leaves the old one working. orb never replaces a directory that holds
-  something other than Go, or a git checkout.
-- **macOS:** runs Go's installer, with `sudo`.
+  install leaves the old one working.
+- **macOS:** runs Go's installer, with `sudo`. It deletes the old Go first.
 - **Windows:** opens Go's installer.
+
+On Linux and macOS, orb refuses to install over a directory that holds something
+other than Go, a git checkout, or a symbolic link.
 
 orb doesn't edit your `PATH`. If `go` isn't on it, or runs some other Go, orb tells
 you what to change.

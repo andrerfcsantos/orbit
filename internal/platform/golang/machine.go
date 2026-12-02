@@ -185,13 +185,29 @@ func (m Machine) InstallStandalone(ctx context.Context, version string) (Install
 // CheckRoot says why the default Go cannot be installed in the root, before
 // anything is downloaded.
 func (m Machine) CheckRoot() error {
-	root := m.root()
-	if m.Kind() == core.Installer {
+	if m.GOOS == "windows" {
+		// Its installer deletes only what an installer put there.
 		return nil
 	}
-	if !filepath.IsAbs(root) {
+	if m.Kind() == core.Archive && !filepath.IsAbs(m.root()) {
 		return errors.New("go.root must be a full path, such as /usr/local/go")
 	}
+	// macOS's installer deletes what is there too, whatever it is.
+	if err := m.checkReplaceable(m.root()); err != nil {
+		return err
+	}
+	if m.NeedsSudo() {
+		if _, err := exec.LookPath("sudo"); err != nil {
+			return errors.New("installing there needs administrator rights, and there is no sudo: " +
+				"run orb as root, or set go.root to a directory you can write to")
+		}
+	}
+	return nil
+}
+
+// checkReplaceable says why a directory must not be replaced: it holds something
+// that is not an install of Go.
+func (m Machine) checkReplaceable(root string) error {
 	info, err := os.Lstat(root)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
@@ -216,12 +232,6 @@ func (m Machine) CheckRoot() error {
 				return errors.New("the directory of the default Go (go.root) holds something that is not Go, " +
 					"which installing there would delete: empty it, or set go.root to another")
 			}
-		}
-	}
-	if m.NeedsSudo() {
-		if _, err := exec.LookPath("sudo"); err != nil {
-			return errors.New("installing there needs administrator rights, and there is no sudo: " +
-				"run orb as root, or set go.root to a directory you can write to")
 		}
 	}
 	return nil
@@ -287,22 +297,29 @@ func (m Machine) InstallDefault(ctx context.Context, path, version string) error
 	// Ctrl-C reaches what is run from the terminal, and it cleans up after itself.
 	// Killing it too would stop it halfway.
 	ctx = context.WithoutCancel(ctx)
-	var command []string
-	switch {
-	case m.Kind() == core.Archive:
-		command = []string{"sh", "-c", replaceScript, "orb", path, m.root(), version}
-	case m.GOOS == "windows":
-		return msiError(m.exec(ctx, nil, "msiexec", "/i", path))
-	default:
-		command = []string{"installer", "-pkg", path, "-target", "/"}
-	}
+	command := m.installCommand(path, version)
 	if m.NeedsSudo() {
 		command = append([]string{"sudo", "--"}, command...)
 	}
-	if err := m.exec(ctx, nil, command[0], command[1:]...); err != nil {
+	err := m.exec(ctx, nil, command[0], command[1:]...)
+	if m.GOOS == "windows" {
+		return msiError(err)
+	}
+	if err != nil {
 		return fmt.Errorf("installing %s: %w", version, err)
 	}
 	return nil
+}
+
+// installCommand is what installs a downloaded file as the default Go.
+func (m Machine) installCommand(path, version string) []string {
+	switch {
+	case m.Kind() == core.Archive:
+		return []string{"sh", "-c", replaceScript, "orb", path, m.root(), version}
+	case m.GOOS == "windows":
+		return []string{"msiexec", "/i", path}
+	}
+	return []string{"installer", "-pkg", path, "-target", "/"}
 }
 
 // msiError reads the exit code of Windows' installer.

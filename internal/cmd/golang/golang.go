@@ -26,7 +26,8 @@ import (
 const defaultHelp = `The default Go is the one the go command runs. On Linux, orb unpacks Go's archive
 into /usr/local/go, using sudo when it needs to. The Go already there is replaced
 only once the new one is downloaded, checked and unpacked. On macOS and Windows,
-orb runs Go's own installer. --root (go.root) names another directory: on Windows,
+orb runs Go's own installer. On Linux and macOS, orb refuses to install over
+anything that is not an install of Go. --root (go.root) names another directory: on Windows,
 the one you chose in Go's installer.`
 
 // baseURL is where releases are read from. Tests point it at a local server.

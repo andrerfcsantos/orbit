@@ -183,6 +183,13 @@ func TestCheckRootNeverReplacesWhatIsNotGo(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
+	// macOS's installer deletes what it finds, so the same is kept from it.
+	for name, refused := range map[string]bool{"checkout": true, "project": true, "link": true, "real": false, "missing": false} {
+		err := Machine{GOOS: "darwin"}.checkReplaceable(filepath.Join(dir, name))
+		if (err != nil) != refused {
+			t.Errorf("%s on macOS: %v", name, err)
+		}
+	}
 	if err := (Machine{GOOS: "linux", Root: "go"}).CheckRoot(); err == nil {
 		t.Error("a relative root was taken")
 	}
@@ -193,16 +200,12 @@ func TestInstallersAreRunOnMacOSAndWindows(t *testing.T) {
 		"darwin":  "installer -pkg /tmp/go.pkg -target /",
 		"windows": "msiexec /i /tmp/go.pkg",
 	} {
-		var ran string
-		m := Machine{GOOS: goos, Exec: func(_ context.Context, _ []string, name string, args ...string) error {
-			ran = strings.TrimPrefix(strings.Join(append([]string{name}, args...), " "), "sudo -- ")
-			return nil
-		}}
+		m := Machine{GOOS: goos}
 		if m.Kind() != core.Installer {
 			t.Errorf("%s: installed from %s", goos, m.Kind())
 		}
-		if err := m.InstallDefault(context.Background(), "/tmp/go.pkg", "go1.27.4"); err != nil || ran != want {
-			t.Errorf("%s: ran %q, %v; want %q", goos, ran, err, want)
+		if got := strings.Join(m.installCommand("/tmp/go.pkg", "go1.27.4"), " "); got != want {
+			t.Errorf("%s: runs %q, want %q", goos, got, want)
 		}
 	}
 	// macOS's installer only installs in /usr/local/go.

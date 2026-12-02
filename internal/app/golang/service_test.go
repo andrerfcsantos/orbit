@@ -35,13 +35,23 @@ type fakeMachine struct {
 	installed      []string
 	// nothing is an installer that installs somewhere else.
 	nothing bool
+	// during is called in the middle of an install.
+	during func()
 }
 
-func (f *fakeMachine) Kind() core.Kind                                     { return core.Archive }
-func (f *fakeMachine) InRoot() *platformgolang.Installation                { return f.inRoot }
-func (f *fakeMachine) OnPath(context.Context) *platformgolang.Installation { return f.onPath }
-func (f *fakeMachine) CheckRoot() error                                    { return f.checkErr }
-func (f *fakeMachine) NeedsSudo() bool                                     { return true }
+func (f *fakeMachine) Kind() core.Kind                      { return core.Archive }
+func (f *fakeMachine) InRoot() *platformgolang.Installation { return f.inRoot }
+
+// OnPath asks the go command, which a context that is done stops.
+func (f *fakeMachine) OnPath(ctx context.Context) *platformgolang.Installation {
+	if f.onPath != nil && ctx.Err() != nil {
+		return &platformgolang.Installation{Version: "unknown"}
+	}
+	return f.onPath
+}
+
+func (f *fakeMachine) CheckRoot() error { return f.checkErr }
+func (f *fakeMachine) NeedsSudo() bool  { return true }
 func (f *fakeMachine) Standalone(context.Context) ([]platformgolang.Installation, error) {
 	return f.standalone, nil
 }
@@ -56,6 +66,9 @@ func (f *fakeMachine) FindStandalone(_ context.Context, version string) *platfor
 }
 
 func (f *fakeMachine) InstallDefault(_ context.Context, _, version string) error {
+	if f.during != nil {
+		f.during()
+	}
 	f.installed = append(f.installed, version)
 	if !f.nothing {
 		f.inRoot = &platformgolang.Installation{Version: version, Root: "/root"}
@@ -230,5 +243,15 @@ func TestAStopIsSaidPlainly(t *testing.T) {
 	cancel()
 	if _, err := s.InstallDefault(ctx, release("go1.27.4")); err == nil || !strings.HasPrefix(err.Error(), "stopped") || last != Failed {
 		t.Errorf("err = %v, last stage %q", err, last)
+	}
+}
+
+func TestAStopTooLateToStopTheInstallIsNoPathProblem(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	machine := &fakeMachine{onPath: in("/root", "go1.27.4"), during: cancel}
+	s, _ := service(machine)
+	result, err := s.InstallDefault(ctx, release("go1.27.4"))
+	if err != nil || !result.Changed || result.Shadowed || result.OnPath.Version != "go1.27.4" {
+		t.Errorf("%+v, %v", result, err)
 	}
 }
