@@ -70,7 +70,7 @@ func (m Machine) exe(name string) string {
 // Kind is what the default Go is installed from: the installer on Windows, and
 // on macOS unless another root than the installer's is set; the archive elsewhere.
 func (m Machine) Kind() core.Kind {
-	if m.GOOS == "windows" || m.GOOS == "darwin" && m.root() == DefaultRoot(m.GOOS) {
+	if m.GOOS == "windows" || m.GOOS == "darwin" && m.root() == filepath.Clean(DefaultRoot(m.GOOS)) {
 		return core.Installer
 	}
 	return core.Archive
@@ -202,6 +202,9 @@ func (m Machine) CheckRoot() error {
 			"set go.root to the directory to install in")
 	case !info.IsDir():
 		return errors.New("the directory of the default Go (go.root) is a file")
+	case exists(filepath.Join(root, ".git")):
+		return errors.New("the directory of the default Go (go.root) is a git checkout, " +
+			"which installing there would delete: set go.root to another")
 	default:
 		// Replacing it deletes what it holds, so it must be Go, or nothing.
 		if _, isGo := m.readVersion(root); !isGo {
@@ -246,8 +249,9 @@ func (m Machine) NeedsSudo() bool {
 
 // replaceScript puts an archive's Go in place of the one there. The new one is
 // unpacked beside it and checked first, and the old one moved aside, so failing
-// or being stopped at any point leaves the old one where it was. It is one
-// script so that sudo runs, and asks, once.
+// or being stopped leaves the old one where it was. Once the swap begins, it is
+// not stopped, and what is left to delete is no failure. It is one script so that
+// sudo runs, and asks, once.
 const replaceScript = `set -eu
 umask 022
 archive=$1 root=$2 version=$3
@@ -255,11 +259,12 @@ parent=$(dirname -- "$root")
 mkdir -p -- "$parent"
 stage=$(mktemp -d "$parent/.orb-go-XXXXXX")
 finish() {
+	trap '' HUP INT TERM
 	if [ -d "$stage/old" ] && [ ! -e "$root" ] && ! mv -- "$stage/old" "$root"; then
 		echo "The Go that was there is in $stage/old" >&2
 		return
 	fi
-	rm -rf -- "$stage"
+	rm -rf -- "$stage" || echo "Some of $stage could not be deleted: delete it yourself" >&2
 }
 trap finish EXIT
 trap 'exit 130' HUP INT TERM
@@ -268,6 +273,7 @@ if [ "$(head -n 1 "$stage/go/VERSION")" != "$version" ]; then
 	echo "The archive does not hold $version" >&2
 	exit 1
 fi
+trap '' HUP INT TERM
 if [ -e "$root" ]; then mv -- "$root" "$stage/old"; fi
 mv -- "$stage/go" "$root"
 `
@@ -305,15 +311,19 @@ func msiError(err error) error {
 	if !errors.As(err, &exitErr) {
 		return err
 	}
-	switch exitErr.ExitCode() {
-	case 3010: // Done, once the computer restarts.
+	return msiCodeError(exitErr.ExitCode())
+}
+
+func msiCodeError(code int) error {
+	switch code {
+	case 1641, 3010: // Done, once the computer restarts.
 		return nil
 	case 1602:
 		return errors.New("the installer was cancelled")
 	case 1618:
 		return errors.New("another installer is running: try again when it is done")
 	}
-	return fmt.Errorf("the installer failed with code %d", exitErr.ExitCode())
+	return fmt.Errorf("the installer failed with code %d", code)
 }
 
 // goCommand is the go command on the PATH, or else the one in the root, which a
@@ -380,7 +390,7 @@ func (m Machine) exec(ctx context.Context, env []string, name string, args ...st
 	cmd.Dir = m.Home
 	cmd.Env = env
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = m.In, m.Out, m.Out
-	return cmd.Run()
+	return withoutPath(cmd.Run())
 }
 
 // readVersion reads the version of the Go in a directory, if it holds one.

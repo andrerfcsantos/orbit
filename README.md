@@ -362,8 +362,8 @@ against the checksum go.dev lists, then:
 
 - **Linux:** unpacks Go's archive into `/usr/local/go`, using `sudo` if it needs to.
   The old Go is replaced only once the new one is unpacked and checked, so a failed
-  install leaves the old one working. A directory that holds something other than
-  Go is never replaced.
+  install leaves the old one working. orb never replaces a directory that holds
+  something other than Go, or a git checkout.
 - **macOS:** runs Go's installer, with `sudo`.
 - **Windows:** opens Go's installer.
 

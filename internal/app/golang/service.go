@@ -40,10 +40,12 @@ type Machine interface {
 // Stage is a step of an install.
 type Stage string
 
-// The steps of an install, in order.
+// The steps of an install.
 const (
 	Downloading Stage = "downloading"
 	Installing  Stage = "installing"
+	// Failed is a download that did not finish.
+	Failed Stage = "failed"
 )
 
 // Progress is how far an install is.
@@ -144,7 +146,8 @@ func (s Service) InstallDefault(ctx context.Context, release core.Release) (Resu
 	}
 
 	found := s.Machine.InRoot()
-	result.OnPath = s.Machine.OnPath(ctx)
+	// Stopped too late to stop the install, it is still to be told what was done.
+	result.OnPath = s.Machine.OnPath(context.WithoutCancel(ctx))
 	if found == nil || found.Version != release.Version {
 		// Windows' installer lets the user choose another directory.
 		found = result.OnPath
@@ -181,6 +184,7 @@ func (s Service) replace(ctx context.Context, release core.Release) error {
 		err = ctx.Err()
 	}
 	if err != nil {
+		s.progress(Progress{Stage: Failed, Version: release.Version})
 		return stopped(ctx, err)
 	}
 	logging.AddFields(ctx, zap.Int64("go.download.bytes", file.Size))

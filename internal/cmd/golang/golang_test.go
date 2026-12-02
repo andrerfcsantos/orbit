@@ -189,6 +189,11 @@ func TestInstallUpdateAndVersions(t *testing.T) {
 	if r := run(t, "install"); r.code != 0 || !strings.Contains(r.stdout, "go1.27.4 is already installed") {
 		t.Errorf("install the latest: %+v", r)
 	}
+	// The flag wins over the variable.
+	other := filepath.Join(t.TempDir(), "go")
+	if r := run(t, "install", "1.26.9", "--no-standalone", "--root", other); r.code != 0 || !strings.Contains(r.stdout, "Installed go1.26.9 in "+other) {
+		t.Errorf("install --root: %+v", r)
+	}
 	var versions struct {
 		Default    struct{ Version, Root string }
 		Standalone []any

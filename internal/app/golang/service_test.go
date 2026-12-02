@@ -224,9 +224,11 @@ func TestVersions(t *testing.T) {
 func TestAStopIsSaidPlainly(t *testing.T) {
 	s, releases := service(&fakeMachine{})
 	releases.err = context.Canceled
+	var last Stage
+	s.Progress = func(p Progress) { last = p.Stage }
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := s.InstallDefault(ctx, release("go1.27.4")); err == nil || !strings.HasPrefix(err.Error(), "stopped") {
-		t.Errorf("err = %v", err)
+	if _, err := s.InstallDefault(ctx, release("go1.27.4")); err == nil || !strings.HasPrefix(err.Error(), "stopped") || last != Failed {
+		t.Errorf("err = %v, last stage %q", err, last)
 	}
 }

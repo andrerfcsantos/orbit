@@ -170,7 +170,9 @@ func TestCheckRootNeverReplacesWhatIsNotGo(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(dir, "empty"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"project", "versioned", "file", "link"} {
+	place(t, filepath.Join(dir, "checkout"), "go1.26.1")
+	write(t, filepath.Join(dir, "checkout", ".git", "HEAD"), "ref: refs/heads/main\n")
+	for _, name := range []string{"project", "versioned", "file", "link", "checkout"} {
 		err := Machine{GOOS: "linux", Root: filepath.Join(dir, name)}.CheckRoot()
 		if err == nil || strings.Contains(err.Error(), dir) {
 			t.Errorf("%s: err = %v; want one that does not hold the path", name, err)
@@ -287,5 +289,54 @@ func TestStandaloneNeedsAGo(t *testing.T) {
 	}
 	if found, err := m.Standalone(context.Background()); len(found) != 0 || err != nil {
 		t.Errorf("standalone: %v, %v", found, err)
+	}
+}
+
+func TestMSIExitCodes(t *testing.T) {
+	for code, want := range map[int]string{
+		3010: "", 1641: "", 1602: "cancelled", 1618: "another installer", 1603: "1603",
+	} {
+		err := msiCodeError(code)
+		if want == "" && err != nil || want != "" && (err == nil || !strings.Contains(err.Error(), want)) {
+			t.Errorf("%d: %v", code, err)
+		}
+	}
+	if err := msiError(nil); err != nil {
+		t.Errorf("success: %v", err)
+	}
+}
+
+func TestAProgramThatCannotRunIsNamedWithoutItsPath(t *testing.T) {
+	needsShell(t)
+	m, _ := machine(t)
+	place(t, m.Root, "go1.26.1")
+	t.Setenv("PATH", t.TempDir())
+	if err := os.Chmod(filepath.Join(m.Root, "bin", "go"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.InstallStandalone(context.Background(), "go1.26.9"); err == nil || strings.Contains(err.Error(), m.Root) {
+		t.Errorf("err = %v; want one that does not hold the root", err)
+	}
+	if err := os.Remove(filepath.Join(m.Root, "bin", "go")); err != nil {
+		t.Fatal(err)
+	}
+	err := m.exec(context.Background(), nil, filepath.Join(m.Root, "bin", "go"))
+	if err == nil || strings.Contains(err.Error(), m.Root) {
+		t.Errorf("err = %v; want one that does not hold the root", err)
+	}
+}
+
+func TestInstallDefaultWarnsOfWhatItCannotDelete(t *testing.T) {
+	needsShell(t)
+	m, out := machine(t)
+	place(t, m.Root, "go1.26.1")
+	bin := t.TempDir()
+	write(t, filepath.Join(bin, "rm"), "#!/bin/sh\nexit 1\n")
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	if err := m.InstallDefault(context.Background(), archive(t, "go1.27.4"), "go1.27.4"); err != nil {
+		t.Errorf("the Go is installed, but: %v", err)
+	}
+	if found := m.InRoot(); found == nil || found.Version != "go1.27.4" || !strings.Contains(out.String(), "could not be deleted") {
+		t.Errorf("in root: %+v, said:\n%s", found, out)
 	}
 }

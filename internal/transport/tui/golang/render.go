@@ -108,23 +108,33 @@ func renderPath(b *strings.Builder, s styles.Styles, goos string, result appgola
 	case result.OnPath == nil && goos == "windows":
 		fmt.Fprintf(b, "  %s Open a new terminal to run go\n", s.Warning.Render("!"))
 	case result.OnPath == nil:
-		fmt.Fprintf(b, "  %s There is no go command in this terminal. If a new one has none either, add this to ~/.profile:\n    %s\n",
-			s.Warning.Render("!"), s.Key.Render(`export PATH="$PATH:`+bin+`"`))
+		profile := "~/.profile"
+		if goos == "darwin" {
+			profile = "~/.zprofile"
+		}
+		fmt.Fprintf(b, "  %s There is no go command in this terminal. If a new one has none either, add this to %s:\n    %s\n",
+			s.Warning.Render("!"), profile, s.Key.Render(`export PATH="$PATH:`+bin+`"`))
 	}
 }
 
 // Reporter shows an install's progress: in a terminal, the download's on one line
 // that is rewritten as it goes, and elsewhere a line for each step.
 func Reporter(w io.Writer) func(appgolang.Progress) {
-	live := prompt.IsTerminal(w)
+	return reporter(w, prompt.IsTerminal(w))
+}
+
+func reporter(w io.Writer, live bool) func(appgolang.Progress) {
 	var last time.Time
 	open := false
 	return func(p appgolang.Progress) {
-		if p.Stage == appgolang.Installing {
-			if open {
-				fmt.Fprintln(w)
-				open = false
-			}
+		if p.Stage != appgolang.Downloading && open {
+			fmt.Fprintln(w)
+			open = false
+		}
+		switch p.Stage {
+		case appgolang.Failed:
+			return
+		case appgolang.Installing:
 			how := ""
 			if p.Sudo {
 				how = " as administrator, which may ask for your password"
@@ -163,5 +173,5 @@ func Choose(prompter prompt.Prompter, version string, current *platformgolang.In
 		{Label: "default", Detail: asDefault},
 		{Label: "standalone", Detail: "run as " + version + " (--standalone)"},
 	}, 0)
-	return chosen == 1, err
+	return chosen == 1 && err == nil, err
 }

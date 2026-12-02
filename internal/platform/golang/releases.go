@@ -12,6 +12,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -137,11 +138,15 @@ func (c *counter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// withoutPath is a file error without its path, which can be a setting's value
-// or name the user, and so is not recorded on the canonical entry.
+// withoutPath is the error of a file, or of a program that could not be run,
+// without its path, which can be a setting's value or name the user, and so is
+// not recorded on the canonical entry.
 func withoutPath(err error) error {
 	if pathErr := (*os.PathError)(nil); errors.As(err, &pathErr) {
 		return pathErr.Err
+	}
+	if execErr := (*exec.Error)(nil); errors.As(err, &execErr) && filepath.Base(execErr.Name) != execErr.Name {
+		return execErr.Err
 	}
 	return err
 }
