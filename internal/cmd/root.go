@@ -13,6 +13,7 @@ import (
 	cmdaoc "github.com/andrerfcsantos/orbit/internal/cmd/aoc"
 	cmdconfig "github.com/andrerfcsantos/orbit/internal/cmd/config"
 	cmdgit "github.com/andrerfcsantos/orbit/internal/cmd/git"
+	cmdgolang "github.com/andrerfcsantos/orbit/internal/cmd/golang"
 	"github.com/andrerfcsantos/orbit/internal/cmd/internal/exit"
 	cmdversion "github.com/andrerfcsantos/orbit/internal/cmd/version"
 	platformconfig "github.com/andrerfcsantos/orbit/internal/platform/config"
@@ -258,6 +259,7 @@ settings in effect and where they can be set from.`,
 		cmdconfig.New(provider),
 		cmdgit.New(provider, manager),
 		cmdaoc.New(provider, manager),
+		cmdgolang.New(provider, manager),
 	)
 	root.AddCommand(extraCommands...)
 

@@ -14,6 +14,7 @@ import (
 	core "github.com/andrerfcsantos/orbit/internal/core/git"
 	platformconfig "github.com/andrerfcsantos/orbit/internal/platform/config"
 	tuigit "github.com/andrerfcsantos/orbit/internal/transport/tui/git"
+	"github.com/andrerfcsantos/orbit/internal/transport/tui/prompt"
 	"github.com/spf13/cobra"
 )
 
@@ -95,7 +96,7 @@ func runReleaseTag(cmd *cobra.Command, provider app.RuntimeProvider, manager *pl
 	defer s.cancel()
 	config := provider().Config
 	stdout, stderr := cmd.OutOrStdout(), cmd.ErrOrStderr()
-	interactive := !s.json && !yes && isTerminal(cmd.InOrStdin()) && isTerminal(stderr)
+	interactive := !s.json && !yes && prompt.IsTerminal(cmd.InOrStdin()) && prompt.IsTerminal(stderr)
 	if !yes && !dryRun && !interactive {
 		if s.json {
 			return exit.Usage(errors.New("--json prints one document, so it cannot ask first: add --yes, or --dry-run"))
@@ -144,7 +145,7 @@ func runReleaseTag(cmd *cobra.Command, provider app.RuntimeProvider, manager *pl
 	if err != nil {
 		return exit.Usage(err)
 	}
-	prompter := tuigit.Prompter{Ctx: s.ctx, In: cmd.InOrStdin(), Out: stderr}
+	prompter := prompt.Prompter{Ctx: s.ctx, In: cmd.InOrStdin(), Out: stderr}
 	var answers releaseAnswers
 	if options.Branch == "" && repo.Branch == "" {
 		if !interactive {
@@ -245,15 +246,15 @@ func runReleaseTag(cmd *cobra.Command, provider app.RuntimeProvider, manager *pl
 
 // askChoice asks what to release: a bump of the latest release, a series under
 // way gone on with, or a pre-release, each with the tag it makes.
-func askChoice(prompter tuigit.Prompter, out io.Writer, st *appgit.ReleaseState) (core.Choice, error) {
+func askChoice(prompter prompt.Prompter, out io.Writer, st *appgit.ReleaseState) (core.Choice, error) {
 	question := "What to release? There is no release on " + st.Branch + " yet."
 	if latest, ok := st.Latest(); ok {
 		question = "What to release after " + latest.Name + "?"
 	}
 	choices := []core.Choice{{Bump: core.BumpMinor}, {Bump: core.BumpPatch}, {Bump: core.BumpMajor}}
-	var options []tuigit.Option
+	var options []prompt.Option
 	for _, choice := range choices {
-		options = append(options, tuigit.Option{Label: string(choice.Bump), Detail: detail(st, choice)})
+		options = append(options, prompt.Option{Label: string(choice.Bump), Detail: detail(st, choice)})
 	}
 	// Each series under way, once, highest first, to go on with.
 	var seen []string
@@ -265,10 +266,10 @@ func askChoice(prompter tuigit.Prompter, out io.Writer, st *appgit.ReleaseState)
 		seen = append(seen, stage)
 		choice := core.Choice{Stage: stage}
 		choices = append(choices, choice)
-		options = append(options, tuigit.Option{Label: "next " + stage, Detail: detail(st, choice) + ", after " + tag.Name})
+		options = append(options, prompt.Option{Label: "next " + stage, Detail: detail(st, choice) + ", after " + tag.Name})
 	}
 	choices = append(choices, core.Choice{})
-	options = append(options, tuigit.Option{Label: "pre-release", Detail: "alpha, beta, rc or another"})
+	options = append(options, prompt.Option{Label: "pre-release", Detail: "alpha, beta, rc or another"})
 
 	for {
 		i, err := prompter.Select(question, options, 0)
@@ -289,12 +290,12 @@ func askChoice(prompter tuigit.Prompter, out io.Writer, st *appgit.ReleaseState)
 	}
 }
 
-func askPreRelease(prompter tuigit.Prompter, st *appgit.ReleaseState) (core.Choice, error) {
-	var options []tuigit.Option
+func askPreRelease(prompter prompt.Prompter, st *appgit.ReleaseState) (core.Choice, error) {
+	var options []prompt.Option
 	for _, stage := range core.Stages {
-		options = append(options, tuigit.Option{Label: stage, Detail: detail(st, core.Choice{Stage: stage})})
+		options = append(options, prompt.Option{Label: stage, Detail: detail(st, core.Choice{Stage: stage})})
 	}
-	options = append(options, tuigit.Option{Label: "another", Detail: "a word of your own"})
+	options = append(options, prompt.Option{Label: "another", Detail: "a word of your own"})
 	i, err := prompter.Select("Which pre-release?", options, 0)
 	if err != nil {
 		return core.Choice{}, err
@@ -311,13 +312,13 @@ func askPreRelease(prompter tuigit.Prompter, st *appgit.ReleaseState) (core.Choi
 		return core.Choice{}, err
 	}
 
-	var bumps []tuigit.Option
+	var bumps []prompt.Option
 	choices := []core.Choice{{Stage: stage}}
-	bumps = append(bumps, tuigit.Option{Label: "the one under way", Detail: detail(st, choices[0])})
+	bumps = append(bumps, prompt.Option{Label: "the one under way", Detail: detail(st, choices[0])})
 	for _, bump := range core.Bumps {
 		choice := core.Choice{Stage: stage, Bump: bump}
 		choices = append(choices, choice)
-		bumps = append(bumps, tuigit.Option{Label: "of the next " + string(bump), Detail: detail(st, choice)})
+		bumps = append(bumps, prompt.Option{Label: "of the next " + string(bump), Detail: detail(st, choice)})
 	}
 	// Going on is offered only when it is not what a minor bump makes.
 	if bumps[0].Detail == bumps[1].Detail {

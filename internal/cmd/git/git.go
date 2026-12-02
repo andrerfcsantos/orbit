@@ -23,7 +23,7 @@ import (
 	platformconfig "github.com/andrerfcsantos/orbit/internal/platform/config"
 	platformgit "github.com/andrerfcsantos/orbit/internal/platform/git"
 	tuigit "github.com/andrerfcsantos/orbit/internal/transport/tui/git"
-	"github.com/mattn/go-isatty"
+	"github.com/andrerfcsantos/orbit/internal/transport/tui/prompt"
 	"github.com/spf13/cobra"
 )
 
@@ -126,7 +126,7 @@ func open(cmd *cobra.Command, provider app.RuntimeProvider, paths []string) (*se
 		ctx:     ctx,
 		cancel:  func() { cancel(); stop() },
 		json:    asJSON,
-		live:    !asJSON && isTerminal(cmd.OutOrStdout()),
+		live:    !asJSON && prompt.IsTerminal(cmd.OutOrStdout()),
 		started: time.Now(),
 		paths:   paths,
 	}, nil
@@ -158,7 +158,7 @@ func these(repos []appgit.Repository) func() ([]appgit.Repository, error) {
 
 func (s *session) batch(title string, labels tuigit.Labels, hide bool) tuigit.Batch {
 	var in io.Reader
-	if isTerminal(s.cmd.InOrStdin()) {
+	if prompt.IsTerminal(s.cmd.InOrStdin()) {
 		in = s.cmd.InOrStdin()
 	}
 	return tuigit.Batch{
@@ -568,7 +568,7 @@ func (s *session) mayAsk(yes, dryRun bool) error {
 	if s.json {
 		return exit.Usage(errors.New("--json prints one document, so it cannot ask first: add --yes, or --dry-run"))
 	}
-	if !isTerminal(s.cmd.InOrStdin()) {
+	if !prompt.IsTerminal(s.cmd.InOrStdin()) {
 		return exit.Usage(errors.New("there is no terminal to ask at: add --yes to go ahead without asking, or --dry-run to only list"))
 	}
 	return nil
@@ -604,11 +604,4 @@ func plural(count int, one, many string) string {
 		return one
 	}
 	return many
-}
-
-// isTerminal reports whether a stream is a terminal: a character device is not
-// enough, since /dev/null is one too.
-func isTerminal(stream any) bool {
-	file, ok := stream.(*os.File)
-	return ok && isatty.IsTerminal(file.Fd())
 }

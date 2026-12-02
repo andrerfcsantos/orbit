@@ -1,18 +1,28 @@
-package git
+// Package prompt asks questions at a terminal, for any tool.
+package prompt
 
 import (
 	"context"
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/andrerfcsantos/orbit/internal/transport/tui/styles"
+	"github.com/mattn/go-isatty"
 )
 
 // ErrCancelled is a question left unanswered, with Esc or Ctrl-C.
 var ErrCancelled = errors.New("stopped: nothing was changed")
+
+// IsTerminal reports whether a stream is a terminal: a character device is not
+// enough, since /dev/null is one too.
+func IsTerminal(stream any) bool {
+	file, ok := stream.(*os.File)
+	return ok && isatty.IsTerminal(file.Fd())
+}
 
 // Prompter asks questions at a terminal, each once, leaving its answer on the
 // screen.

@@ -78,6 +78,7 @@ func DefaultCatalog() Catalog {
 	}
 	defs = append(defs, gitKeys()...)
 	defs = append(defs, aocKeys()...)
+	defs = append(defs, goKeys()...)
 	return NewCatalog(defs...)
 }
 

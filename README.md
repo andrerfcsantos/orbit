@@ -4,7 +4,7 @@ Personal tools and automations, in one Go binary: `orb`.
 
 orbit starts with git tooling: running git in every repository beneath a
 directory at once, and tagging releases. It also downloads Advent of Code puzzle
-inputs. Every setting can come from a flag, an
+inputs, and installs and updates Go. Every setting can come from a flag, an
 environment variable or a config file, and `orb config` shows and sets them.
 
 ## Install
@@ -42,6 +42,10 @@ orb git clean ~/code/thing -n       # what git clean -ffxd would remove
 orb git release-tag                 # tag and push the next version of this repository
 orb aoc input                       # today's Advent of Code puzzle input
 orb aoc input --day 3 -o input.txt  # day 3 of the latest event, saved to a file
+orb go install                      # the latest Go, as the default
+orb go install 1.26                 # the newest Go 1.26: asks if default or standalone
+orb go update                       # bring the default Go to the latest
+orb go versions                     # the versions of Go installed
 ```
 
 Every command takes `--help`. `--log-level`, `--log-format` and `--log-stdout` work
@@ -93,6 +97,7 @@ history: export its variable or edit the file instead.
 | `log.stdout` | `--log-stdout` | `false` | Log to stdout instead of the log file |
 | `git.*` | | | See [`git`](#git--git-in-every-repository-beneath-a-directory-at-once) |
 | `aoc.*` | | | See [`aoc`](#aoc--advent-of-code-puzzle-inputs) |
+| `go.*` | | | See [`go`](#go--install-and-update-go) |
 
 ## Tools
 
@@ -324,6 +329,70 @@ else `AOC_SESSION`.
 `aoc.year` (not `aoc.session`) in a local config file
 (`./.orbit/config/config.yaml`) suits a directory of solutions for one event: `orb aoc input --day 3` there downloads that
 event's day 3, and `orb aoc input` downloads today's puzzle while that event runs. `--output` says what one invocation does, so it is a flag alone.
+
+### `go` — install and update Go
+
+```bash
+orb go install                       # the latest, as the default
+orb go install 1.26                  # asks: default or standalone?
+orb go install 1.26.1 --standalone   # run it as go1.26.1
+orb go install 1.28rc1 --default
+orb go update
+orb go versions
+```
+
+A machine has one **default** Go, which the `go` command runs. It can also have any
+number of **standalone** versions, each with its own command, such as `go1.26.1`.
+
+**`install`** installs the latest stable Go as the default, or the version you give.
+A version is a release (`1.27.4`, `1.28rc1`) or a line of releases: `1.27` means the
+newest 1.27 release. Up to Go 1.20, the first release of a line had the line's name,
+so `1.20` means that first one.
+
+When you give a version, orb asks whether to install it as the default or
+standalone. These flags answer instead, and you need one if there is no terminal:
+
+| Flag | Installs it as |
+| --- | --- |
+| `--default` or `--no-standalone` | the default |
+| `--standalone` or `--no-default` | a standalone version |
+
+How the **default** is installed depends on the system. orb checks every download
+against the checksum go.dev lists, then:
+
+- **Linux:** unpacks Go's archive into `/usr/local/go`, using `sudo` if it needs to.
+  The old Go is replaced only once the new one is unpacked and checked, so a failed
+  install leaves the old one working. A directory that holds something other than
+  Go is never replaced.
+- **macOS:** runs Go's installer, with `sudo`.
+- **Windows:** opens Go's installer.
+
+orb doesn't edit your `PATH`. If `go` isn't on it, or runs some other Go, orb tells
+you what to change.
+
+A **standalone** version is installed as [go.dev](https://go.dev/doc/manage-install)
+says to. `go install golang.org/dl/go1.26.1@latest` builds its command, so a Go must
+be installed already, and that command downloads the version into `~/sdk`. The
+command goes where `go install` puts commands, `~/go/bin` unless you changed it.
+
+**`update`** brings the default Go to the latest stable version. Standalone versions
+don't change: each is the version it is named after. A Go that came from somewhere
+else, such as your system's package manager, isn't updated.
+
+**`versions`** lists the default Go and the standalone versions, with the directory
+of each. `--json` prints the same as JSON. Versions the `go` command downloads by
+itself, to suit a `go.mod`, aren't listed.
+
+| Key | Flag | Default |
+| --- | --- | --- |
+| `go.root` | `--root` | `/usr/local/go`, or `C:\Program Files\Go` on Windows |
+| `go.json` | `--json` (on `versions`) | `false` |
+
+`go.root` is the directory of the default Go. Set it to one you can write to, such as
+`~/.local/go`, to install without `sudo`. On macOS, any directory but the usual one
+is installed from Go's archive, as on Linux. On Windows, set it to the directory you
+chose in Go's installer, if you changed it there. `--default`, `--standalone` and the
+other two say what one invocation does, so they are flags alone.
 
 ## Logging
 
