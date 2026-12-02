@@ -15,25 +15,29 @@ internal/
 │   ├── aoc/              downloading Advent of Code puzzle inputs
 │   ├── config/           inspecting and persisting configuration (CLI-only)
 │   ├── git/              git in every repository beneath a directory, at once; release tags
+│   ├── golang/           installing, updating and listing versions of Go
 │   └── version/          build metadata
 ├── bootstrap/            resolves configuration and builds the per-command runtime
 ├── cmd/                  the cobra command tree: root.go, plus one package per tool
 │   ├── aoc/              `orb aoc`
 │   ├── config/           `orb config`
 │   ├── git/              `orb git`
+│   ├── golang/           `orb go` (no package can be named go, a keyword)
 │   ├── version/          `orb version`
 │   └── internal/exit/    exit codes: 1 for a failure, 2 for a usage error
 ├── core/                 domain logic, framework-free
 │   ├── aoc/              Advent of Code's calendar: which puzzles exist, and when each unlocks
-│   └── git/              semantic versions, tags, the next release, branch ages, git's output
+│   ├── git/              semantic versions, tags, the next release, branch ages, git's output
+│   └── golang/           Go's versions and releases
 ├── platform/             infrastructure
 │   ├── aoc/              the adventofcode.com client
 │   ├── build/            the build metadata type
 │   ├── config/           the viper manager, the key catalog, persistence
 │   ├── git/              running git with nothing able to prompt; finding repositories on disk
+│   ├── golang/           the go.dev client; finding and installing Go on this machine
 │   └── logging/          zap, canonical entries and their mapped diagnostic context
 └── transport/            delivery adapters
-    └── tui/              the terminal: styles/ (lipgloss), git/ (Bubble Tea views, prompts, rendering)
+    └── tui/              the terminal: styles/ (lipgloss), prompt/ (questions), and a package per tool
 ```
 
 ## Dependency rules
