@@ -169,7 +169,12 @@ func (m Machine) InstallStandalone(ctx context.Context, version string) (Install
 	if command == "" {
 		return Installation{}, ErrNoGo
 	}
-	if err := m.exec(ctx, hostEnv(), command, "install", "golang.org/dl/"+version+"@latest"); err != nil {
+	env := hostEnv()
+	if found, err := m.goEnv(ctx, command); err == nil && found.GOHOSTOS != "" && found.GOHOSTARCH != "" {
+		// Over those go env -w saved, which the environment without any would use.
+		env = append(env, "GOOS="+found.GOHOSTOS, "GOARCH="+found.GOHOSTARCH)
+	}
+	if err := m.exec(ctx, env, command, "install", "golang.org/dl/"+version+"@latest"); err != nil {
 		return Installation{}, fmt.Errorf("building the %s command with go install: %w", version, err)
 	}
 	built := filepath.Join(m.binDir(ctx), m.exe(version))
@@ -372,7 +377,7 @@ func (m Machine) binDir(ctx context.Context) string {
 	return filepath.Join(m.Home, "go", "bin")
 }
 
-type goEnv struct{ GOBIN, GOPATH, GOROOT, GOVERSION string }
+type goEnv struct{ GOBIN, GOPATH, GOROOT, GOVERSION, GOHOSTOS, GOHOSTARCH string }
 
 func (m Machine) goEnv(ctx context.Context, command string) (goEnv, error) {
 	cmd := exec.CommandContext(ctx, command, "env", "-json")

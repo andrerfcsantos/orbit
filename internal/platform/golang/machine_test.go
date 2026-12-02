@@ -221,9 +221,9 @@ func fakeGo(t *testing.T, m Machine, root, bin string) {
 	write(t, filepath.Join(root, "bin", "go"), `#!/bin/sh
 case "$1" in
 env) [ "$GOTOOLCHAIN" = local ] || exit 1
-  echo '{"GOBIN":"`+bin+`","GOPATH":"/nowhere","GOROOT":"`+root+`","GOVERSION":"go1.27.4"}' ;;
+  echo '{"GOBIN":"`+bin+`","GOPATH":"/nowhere","GOROOT":"`+root+`","GOVERSION":"go1.27.4","GOHOSTOS":"hostos","GOHOSTARCH":"hostarch"}' ;;
 install)
-  [ -z "$GOOS$GOFLAGS" ] || exit 1
+  [ "$GOOS/$GOARCH/$GOFLAGS" = hostos/hostarch/ ] || exit 1
   name=${2#golang.org/dl/}; name=${name%@latest}
   printf '#!/bin/sh\n[ "$1" = download ] && mkdir -p "%s" && : > "%s/.unpacked-success"\n' "`+m.Home+`/sdk/$name" "`+m.Home+`/sdk/$name" > "`+bin+`/$name"
   chmod +x "`+bin+`/$name" ;;
