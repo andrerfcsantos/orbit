@@ -142,7 +142,9 @@ type Refusal struct {
 }
 
 // Check says why an answer is not worth sending, from what is known of the
-// part: nil when nothing rules it out.
+// part: nil when nothing rules it out. Advent of Code judges an answer as the
+// text it is, so 05 is not 5, while its hints compare numbers: only the bounds
+// read answers as numbers.
 func (e Entry) Check(answer string, now time.Time) *Refusal {
 	if e.Answer != "" {
 		right := Attempt{Answer: e.Answer, Verdict: Right}
@@ -151,13 +153,13 @@ func (e Entry) Check(answer string, now time.Time) *Refusal {
 				right = attempt
 			}
 		}
-		if same(answer, e.Answer) {
+		if answer == e.Answer {
 			return &Refusal{Reason: AlreadyRight, Because: right}
 		}
 		return &Refusal{Reason: NotTheAnswer, Because: right}
 	}
 	for _, attempt := range e.Attempts {
-		if attempt.Verdict.Judged() && attempt.Verdict != Right && same(answer, attempt.Answer) {
+		if attempt.Verdict.Judged() && attempt.Verdict != Right && answer == attempt.Answer {
 			return &Refusal{Reason: Repeated, Because: attempt}
 		}
 	}
@@ -290,14 +292,4 @@ func number(answer string) (*big.Int, bool) {
 		return nil, false
 	}
 	return new(big.Int).SetString(strings.TrimPrefix(answer, "+"), 10)
-}
-
-// same reports whether two answers are one: as numbers, when both are.
-func same(a, b string) bool {
-	x, okX := number(a)
-	y, okY := number(b)
-	if okX && okY {
-		return x.Cmp(y) == 0
-	}
-	return a == b
 }

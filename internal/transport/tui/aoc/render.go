@@ -176,7 +176,9 @@ func spanStyle(p palette, span core.Span) lipgloss.Style {
 	}
 	if span.Link != "" {
 		style = p.link
-		if p.links {
+		// A link holding a control character could end the terminal's sequence
+		// early; it is shown as text alone.
+		if p.links && printable(span.Link) == span.Link {
 			style = style.Hyperlink(span.Link)
 		}
 	}

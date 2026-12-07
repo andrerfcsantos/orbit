@@ -350,7 +350,10 @@ one document. The exit code is 0 for the right answer, and 1 for anything else.
 
 `-p`/`--part` is 1 or 2. Without it, it's part 1, or part 2 once part 1 is known
 solved. `-i`/`--input` names the file holding the input the answer was worked out
-from. Without it, the input is downloaded first.
+from. Without it, the input is downloaded again for each answer, so give it when
+you have it. Without `--day`, the answer goes to today's puzzle: just after
+midnight US Eastern, that's the new one, so give `--day` to answer the day
+before. An answer starting with `-` follows `--`: `orb aoc submit -- -12`.
 
 What Advent of Code says of each answer is kept, in a cache keyed by puzzle, part
 and input: users have inputs of their own, with answers of their own, so it
@@ -364,6 +367,11 @@ so far rule out isn't sent:
 - any but the right answer, once it is known; the right answer itself is
   reported right again, with nothing sent,
 - any before the wait Advent of Code asked for is over.
+
+Advent of Code judges an answer as the text it is, so `05` isn't `5`: only the
+bounds read answers as numbers. It hands out inputs from a pool, so two accounts
+can have the same input, and share what the cache knows of it. If you answer as
+more than one account, give each its own `--cache-dir`.
 
 `--force` sends it anyway, and the reply is kept as any other. The cache is the
 file `answers.json`, in `aoc.cache-dir`, or in orbit's data directory:

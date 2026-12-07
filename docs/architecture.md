@@ -143,7 +143,8 @@ interface, as it does the site's client. State that can't be had again goes in
 the user's data directory (gappdirs' `DataDir`), not the cache directory, which
 the OS may clear. A file is written whole, to a temporary file renamed over it,
 and carries a version, so an older orb refuses a layout it doesn't know rather
-than write over it.
+than write over it. There is no lock: two `orb aoc submit` at the same moment
+can each save over the other's reply, which costs a hint, never the file.
 
 ## Logging
 

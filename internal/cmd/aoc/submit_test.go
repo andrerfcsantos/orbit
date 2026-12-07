@@ -207,3 +207,27 @@ func TestCacheClearAsksFirst(t *testing.T) {
 		t.Fatalf("exit %d, err %v", code(got.err), got.err)
 	}
 }
+
+func TestSubmitTakesANegativeAnswerAfterDashes(t *testing.T) {
+	sent := site(t, "right.html")
+	got := run(t, "aoc", "submit", "--year", "2025", "--day", "2", "--", "-12")
+	if got.err != nil || len(*sent) != 1 || !strings.HasSuffix((*sent)[0], "answer=-12") {
+		t.Fatalf("err %v, sent %v", got.err, *sent)
+	}
+}
+
+func TestJSONIsNotMixedWithLogsOnStdout(t *testing.T) {
+	sent := site(t)
+	t.Setenv("ORBIT_LOG_STDOUT", "true")
+	for _, args := range [][]string{
+		{"aoc", "submit", "1", "--year", "2025", "--day", "2", "--json"},
+		{"aoc", "cache", "--json"},
+	} {
+		if got := run(t, args...); code(got.err) != exit.UsageCode {
+			t.Errorf("%v: exit %d, err %v", args, code(got.err), got.err)
+		}
+	}
+	if len(*sent) != 0 {
+		t.Fatalf("sent %v", *sent)
+	}
+}

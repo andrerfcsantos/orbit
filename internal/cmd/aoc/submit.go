@@ -28,7 +28,8 @@ and input, since each user has an input, and answers, of their own. An answer
 the replies so far rule out is not sent: one given before, one no higher than
 an answer that was too low or no lower than one that was too high, any but the
 right answer once it is known, and any before the wait Advent of Code asks for
-is over. orb aoc cache shows what is known.`
+is over. orb aoc cache shows what is known. Two accounts can be given the same
+input: answering as more than one, give each its own --cache-dir.`
 
 func newSubmit(provider app.RuntimeProvider, manager *platformconfig.Manager) *cobra.Command {
 	var (
@@ -42,11 +43,15 @@ func newSubmit(provider app.RuntimeProvider, manager *platformconfig.Manager) *c
 		Short: "Send an answer, and show what Advent of Code says of it",
 		Long: `Send the answer to a part of a puzzle, and show what Advent of Code says of it:
 right, too high, too low, or wrong, and how long to wait before the next one.
-An answer of - is read from stdin.
+An answer of - is read from stdin. An answer starting with - follows --, as in
+orb aoc submit -- -12.
 
 --part is part 1 unless part 1 is known solved, then part 2. --input names the
 file of the puzzle's input the answer was worked out from; without it, the
-input is downloaded.
+input is downloaded again for each answer, so give it when you have it.
+
+Without --day, the answer is to today's puzzle: just after midnight US Eastern,
+that is the new one, so give --day to answer the day before.
 
 ` + cacheHelp + `
 
@@ -55,6 +60,7 @@ input is downloaded.
 ` + sessionHelp,
 		Example: `  orb aoc submit 1458                   # today's puzzle
   orb aoc submit 1458 --day 2 --part 2 --input input.txt
+  orb aoc submit --day 2 -- -12          # a negative answer
   go run . | orb aoc submit - --day 2`,
 		Args: func(cmd *cobra.Command, args []string) error {
 			if len(args) != 1 {
@@ -81,6 +87,10 @@ input is downloaded.
 				if answer, err = readAnswer(cmd.InOrStdin()); err != nil {
 					return exit.Usage(err)
 				}
+			}
+			if asJSON && runtime.Config.GetBool(platformconfig.KeyLogStdout) {
+				return exit.Usage(errors.New("logs go to stdout (log.stdout), so the log entry would " +
+					"follow the JSON document there"))
 			}
 			var data []byte
 			if input != "" {
@@ -173,6 +183,10 @@ lists the parts of every puzzle answered that year, or ever.
 				return cacheFailure(err)
 			}
 			if asJSON {
+				if runtime.Config.GetBool(platformconfig.KeyLogStdout) {
+					return exit.Usage(errors.New("logs go to stdout (log.stdout), so the log entry would " +
+						"follow the JSON document there"))
+				}
 				return tuiaoc.RenderCacheJSON(cmd.OutOrStdout(), entries)
 			}
 			return tuiaoc.RenderCache(cmd.OutOrStdout(), entries, filter.Day != 0, path, time.Now())

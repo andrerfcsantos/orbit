@@ -63,7 +63,8 @@ func TestCheckRulesOutWhatTheRepliesSay(t *testing.T) {
 	}{
 		{"99", NotAbove, "100"},
 		{"100", Repeated, "100"},
-		{"+300", Repeated, "300"},
+		{"300", Repeated, "300"},
+		{"0100", NotAbove, "100"},
 		{"500", Repeated, "500"},
 		{"501", NotBelow, "500"},
 		{"123456789012345678901234567890", NotBelow, "500"},
@@ -75,10 +76,19 @@ func TestCheckRulesOutWhatTheRepliesSay(t *testing.T) {
 			t.Errorf("Check(%q) = %+v, want %s because of %s", test.answer, r, test.reason, test.because)
 		}
 	}
-	for _, ok := range []string{"101", "499", "250", "a word"} {
+	for _, ok := range []string{"101", "499", "250", "+300", "0300", "a word"} {
 		if r := e.Check(ok, later); r != nil {
 			t.Errorf("Check(%q) = %+v, want nothing against it", ok, r)
 		}
+	}
+}
+
+func TestCheckDoesNotTakeAPaddedAnswerForAnother(t *testing.T) {
+	// 005 is wrong when the answer is 5: that doesn't make 5 wrong.
+	e := Entry{Key: Key{Part: 1}}
+	e.Record("005", reply(Wrong, time.Minute), start)
+	if r := e.Check("5", start.Add(time.Hour)); r != nil {
+		t.Fatalf("Check(5) = %+v, want it sent", r)
 	}
 }
 
@@ -108,8 +118,11 @@ func TestCheckKnowsTheRightAnswer(t *testing.T) {
 	if !e.Solved || e.Answer != "1458" || !e.RetryAt.IsZero() {
 		t.Fatalf("entry = %+v", e)
 	}
-	if r := e.Check("01458", start); r == nil || r.Reason != AlreadyRight {
+	if r := e.Check("1458", start); r == nil || r.Reason != AlreadyRight {
 		t.Errorf("Check(right) = %+v", r)
+	}
+	if r := e.Check("01458", start); r == nil || r.Reason != NotTheAnswer {
+		t.Errorf("Check(right, padded) = %+v", r)
 	}
 	if r := e.Check("1459", start); r == nil || r.Reason != NotTheAnswer || r.Because.Answer != "1458" {
 		t.Errorf("Check(wrong) = %+v", r)

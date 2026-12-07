@@ -82,3 +82,13 @@ func TestWait(t *testing.T) {
 		}
 	}
 }
+
+func TestALinkWithAControlCharacterIsNotALink(t *testing.T) {
+	p := palette{links: true}
+	if link, _ := spanStyle(p, core.Span{Text: "x", Link: "https://adventofcode.com/2026"}).GetHyperlink(); link == "" {
+		t.Fatal("a plain link is not a link")
+	}
+	if link, _ := spanStyle(p, core.Span{Text: "x", Link: "https://adventofcode.com/?q=\u009b2J"}).GetHyperlink(); link != "" {
+		t.Fatalf("a link with a control character became %q", link)
+	}
+}
