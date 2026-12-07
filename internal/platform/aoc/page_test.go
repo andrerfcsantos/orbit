@@ -160,3 +160,26 @@ func TestStoreKeepsTheCache(t *testing.T) {
 		t.Fatalf("the file is still there: %v", err)
 	}
 }
+
+func TestStoreRefusesANewerLayout(t *testing.T) {
+	store := Store{Path: filepath.Join(t.TempDir(), AnswersFile)}
+	if err := os.WriteFile(store.Path, []byte(`{"version": 99, "entries": []}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Load(); !errors.Is(err, ErrNewerCache) || !errors.Is(err, ErrUnreadableCache) {
+		t.Fatalf("Load() = %v, want ErrNewerCache", err)
+	}
+}
+
+func TestStoreErrorsNameNoPath(t *testing.T) {
+	dir := t.TempDir()
+	// A directory where the file should be: the rename over it fails.
+	store := Store{Path: filepath.Join(dir, "secret-place", AnswersFile)}
+	if err := os.MkdirAll(filepath.Join(store.Path, "x"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	err := store.Save(core.Cache{})
+	if err == nil || strings.Contains(err.Error(), "secret-place") {
+		t.Fatalf("Save() = %v, want an error without the path", err)
+	}
+}

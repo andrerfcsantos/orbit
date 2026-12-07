@@ -29,6 +29,10 @@ func DefaultCacheDir(appName string) string {
 // ErrUnreadableCache is a cache file orb can't make sense of.
 var ErrUnreadableCache = errors.New("the answer cache can't be read")
 
+// ErrNewerCache is a cache file a newer orb wrote, in a layout this one
+// doesn't know. It is an ErrUnreadableCache too.
+var ErrNewerCache = fmt.Errorf("%w: a newer orb wrote it", ErrUnreadableCache)
+
 // Store keeps the answer cache in a file.
 type Store struct {
 	Path string
@@ -53,7 +57,7 @@ func (s Store) Load() (core.Cache, error) {
 		return core.Cache{}, fmt.Errorf("%w (%v)", ErrUnreadableCache, err)
 	}
 	if file.Version > storeVersion {
-		return core.Cache{}, fmt.Errorf("%w: a newer orb wrote it", ErrUnreadableCache)
+		return core.Cache{}, ErrNewerCache
 	}
 	return file.Cache, nil
 }
@@ -95,10 +99,15 @@ func (s Store) Clear() error {
 	return nil
 }
 
+// withoutPath drops the paths an error names, which come from configuration.
 func withoutPath(err error) error {
 	var pathErr *fs.PathError
 	if errors.As(err, &pathErr) {
 		return pathErr.Err
+	}
+	var linkErr *os.LinkError
+	if errors.As(err, &linkErr) {
+		return linkErr.Err
 	}
 	return err
 }

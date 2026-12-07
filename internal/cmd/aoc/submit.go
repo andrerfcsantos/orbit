@@ -348,6 +348,9 @@ func readAnswer(stdin io.Reader) (string, error) {
 
 // cacheFailure explains a cache that can't be read.
 func cacheFailure(err error) error {
+	if errors.Is(err, platformaoc.ErrNewerCache) {
+		return exit.Fail(fmt.Errorf("%w: update orb to use it", err))
+	}
 	if errors.Is(err, platformaoc.ErrUnreadableCache) {
 		return exit.Fail(fmt.Errorf("%w: orb aoc cache clear starts it over", err))
 	}
