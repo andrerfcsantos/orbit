@@ -350,7 +350,10 @@ one document. The exit code is 0 for the right answer, and 1 for anything else.
 
 `-p`/`--part` is 1 or 2. Without it, it's part 1, or part 2 once part 1 is known
 solved: from a right answer to part 1 or to part 2, or from a reply saying part 1
-is solved already.
+is solved already. Once both parts are known solved, part 1's right answer goes
+to part 1, and is reported right again. Part 2 is known solved from a right
+answer, or from a reply saying it's solved already once part 1 is, except on
+an event's last day, whose part 2 opens only once every other star is earned.
 `-i`/`--input` names the file holding the input the answer was worked out
 from. Without it, the input is downloaded again for each answer, so give it when
 you have it. Without `--day`, the answer goes to today's puzzle: just after

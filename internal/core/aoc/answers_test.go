@@ -274,3 +274,29 @@ func TestPartTwoAtTheWrongLevelIsSolvedOncePartOneIs(t *testing.T) {
 		t.Fatalf("Check(a solved part, forced) = %+v", r)
 	}
 }
+
+func TestTheLastDaysPartTwoAtTheWrongLevelMayBeLocked(t *testing.T) {
+	var c Cache
+	one := Key{Year: 2026, Day: 12, Part: 1, Input: "a"}
+	two := Key{Year: 2026, Day: 12, Part: 2, Input: "a"}
+	c.Record(one, "4", reply(Right, 0), start)
+	if e := c.Record(two, "0", reply(WrongLevel, 0), start); e.Solved {
+		t.Fatalf("the last day's part 2 = %+v, want it not taken as solved", e)
+	}
+	if r := c.Check(two, "1", start, false, false); r != nil {
+		t.Fatalf("Check() = %+v, want it sent", r)
+	}
+}
+
+func TestNextPartIsPartOneForItsAnswerOncePartTwoIsSolvedElsewhere(t *testing.T) {
+	var c Cache
+	puzzle := Puzzle{Year: 2026, Day: 2}
+	c.Record(Key{Year: 2026, Day: 2, Part: 1, Input: "a"}, "1458", reply(Right, 0), start)
+	c.Record(Key{Year: 2026, Day: 2, Part: 2, Input: "a"}, "x", reply(WrongLevel, 0), start)
+	if got := c.NextPart(puzzle, "a", "1458"); got != 1 {
+		t.Fatalf("NextPart(part 1's answer, part 2 solved elsewhere) = %d, want 1", got)
+	}
+	if got := c.NextPart(puzzle, "a", "99"); got != 2 {
+		t.Fatalf("NextPart(another answer) = %d, want 2", got)
+	}
+}

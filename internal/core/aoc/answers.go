@@ -273,7 +273,8 @@ func (c Cache) Check(key Key, answer string, now time.Time, guessed, force bool)
 // Record keeps what Advent of Code replied to an answer to a part, and returns
 // what is known of the part now. Part two answered right means part one is
 // solved too, whether or not it was solved here; part two answered at the
-// wrong level, once part one is solved, means part two is.
+// wrong level, once part one is solved, means part two is, but on the last
+// day of an event.
 func (c *Cache) Record(key Key, answer string, reply Reply, now time.Time) Entry {
 	entry := c.Entry(key)
 	entry.Record(answer, reply, now)
@@ -286,8 +287,9 @@ func (c *Cache) Record(key Key, answer string, reply Reply, now time.Time) Entry
 	case reply.Verdict == Right && !one.Solved:
 		one.Solved = true
 		c.Put(one)
-	// Part two at the wrong level is solved, or locked behind part one.
-	case reply.Verdict == WrongLevel && one.Solved:
+	// Part two at the wrong level is solved, or locked: behind part one, or,
+	// on an event's last day, behind every other star.
+	case reply.Verdict == WrongLevel && one.Solved && key.Day != Days(key.Year):
 		entry.Solved = true
 		c.Put(entry)
 	}
@@ -295,14 +297,15 @@ func (c *Cache) Record(key Key, answer string, reply Reply, now time.Time) Entry
 }
 
 // NextPart is the part an answer is to, when it was not given: part two once
-// part one is known solved, unless both are and the answer is part one's.
+// part one is known solved, unless both are and the answer is part one's
+// (and not part two's).
 func (c Cache) NextPart(puzzle Puzzle, input, answer string) int {
 	one := c.Entry(Key{Year: puzzle.Year, Day: puzzle.Day, Part: 1, Input: input})
 	if !one.Solved {
 		return 1
 	}
 	two := c.Entry(Key{Year: puzzle.Year, Day: puzzle.Day, Part: 2, Input: input})
-	if one.Answer != "" && two.Answer != "" && answer == one.Answer && answer != two.Answer {
+	if one.Answer != "" && two.Solved && answer == one.Answer && answer != two.Answer {
 		return 1
 	}
 	return 2

@@ -27,8 +27,10 @@ const cacheHelp = `What Advent of Code says of each answer is kept in a cache, b
 and input, since each user has an input, and answers, of their own. An answer
 the replies so far rule out is not sent: one given before, one no higher than
 an answer that was too low or no lower than one that was too high, any but the
-right answer once it is known, and any before the wait Advent of Code asks for
-is over. orb aoc cache shows what is known. Two accounts can be given the same
+right answer once it is known, any to a part known solved elsewhere, and any
+before the wait Advent of Code asks for is over. --force sends it anyway. With
+no --part, part 1's right answer isn't sent to part 2, even with --force: give
+--part 2. orb aoc cache shows what is known. Two accounts can be given the same
 input: answering as more than one, give each its own --cache-dir.`
 
 func newSubmit(provider app.RuntimeProvider, manager *platformconfig.Manager) *cobra.Command {
@@ -46,7 +48,8 @@ right, too high, too low, or wrong, and how long to wait before the next one.
 An answer of - is read from stdin. An answer starting with - follows --, as in
 orb aoc submit -- -12.
 
---part is part 1 unless part 1 is known solved, then part 2. --input names the
+--part is part 1 unless part 1 is known solved, then part 2, but for part 1's
+right answer once both parts are known solved. --input names the
 file of the puzzle's input the answer was worked out from; without it, the
 input is downloaded again for each answer, so give it when you have it.
 
@@ -140,7 +143,7 @@ that is the new one, so give --day to answer the day before.
 			return nil
 		},
 	}
-	cmd.Flags().IntVarP(&part, "part", "p", 0, "The part the answer is to, 1 or 2 (default: part 2 once part 1 is known solved)")
+	cmd.Flags().IntVarP(&part, "part", "p", 0, "The part the answer is to, 1 or 2 (default: part 1, or part 2 once part 1 is known solved)")
 	cmd.Flags().StringVarP(&input, "input", "i", "", "The puzzle's input file the answer is for; downloaded when not given")
 	cmd.Flags().BoolVar(&force, "force", false, "Send the answer even when the cache rules it out (part 1's answer goes to part 2 only with --part 2)")
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Print what came of the answer as JSON")
