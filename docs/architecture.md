@@ -12,7 +12,7 @@ moving code.
 cmd/orb/                  entry point: ldflags build metadata, then hands off to internal/cmd
 internal/
 ├── app/                  use cases, one package per tool, plus the per-command Runtime
-│   ├── aoc/              downloading Advent of Code puzzle inputs
+│   ├── aoc/              downloading Advent of Code puzzle inputs, sending answers
 │   ├── config/           inspecting and persisting configuration (CLI-only)
 │   ├── git/              git in every repository beneath a directory, at once; release tags
 │   ├── golang/           installing, updating and listing versions of Go
@@ -26,11 +26,11 @@ internal/
 │   ├── version/          `orb version`
 │   └── internal/exit/    exit codes: 1 for a failure, 2 for a usage error
 ├── core/                 domain logic, framework-free
-│   ├── aoc/              Advent of Code's calendar: which puzzles exist, and when each unlocks
+│   ├── aoc/              Advent of Code's calendar; reading replies to answers, and what they rule out
 │   ├── git/              semantic versions, tags, the next release, branch ages, git's output
 │   └── golang/           Go's versions and releases
 ├── platform/             infrastructure
-│   ├── aoc/              the adventofcode.com client
+│   ├── aoc/              the adventofcode.com client and its pages; the answer cache's file
 │   ├── build/            the build metadata type
 │   ├── config/           the viper manager, the key catalog, persistence
 │   ├── git/              running git with nothing able to prompt; finding repositories on disk
@@ -132,6 +132,18 @@ rules for one:
   the key back to its fallback.
 - `orb config` is CLI-only. Should orbit grow an API, `internal/app/config` and the
   config manager (and `app.Runtime`, which carries it) must stay out of its reach.
+
+## State
+
+The Advent of Code answer cache is the first state orbit keeps besides
+configuration. What it means (the cache, its entries, what a reply rules out) is
+domain logic in `internal/core/aoc`, and the file it is kept in is
+`internal/platform/aoc`'s `Store`, which the service reaches through an
+interface, as it does the site's client. State that can't be had again goes in
+the user's data directory (gappdirs' `DataDir`), not the cache directory, which
+the OS may clear. A file is written whole, to a temporary file renamed over it,
+and carries a version, so an older orb refuses a layout it doesn't know rather
+than write over it.
 
 ## Logging
 

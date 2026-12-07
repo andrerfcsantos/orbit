@@ -1,5 +1,6 @@
-// Package aoc is Advent of Code's calendar: which puzzles each event has, and
-// when each unlocks.
+// Package aoc is Advent of Code's calendar, which puzzles each event has and
+// when each unlocks, and its answers: what a reply to one says, and what the
+// replies so far rule out.
 package aoc
 
 import (

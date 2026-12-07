@@ -2,9 +2,10 @@ package config
 
 // Keys for `orb aoc`.
 const (
-	KeyAOCSession = "aoc.session"
-	KeyAOCYear    = "aoc.year"
-	KeyAOCDay     = "aoc.day"
+	KeyAOCSession  = "aoc.session"
+	KeyAOCYear     = "aoc.year"
+	KeyAOCDay      = "aoc.day"
+	KeyAOCCacheDir = "aoc.cache-dir"
 )
 
 const aocOwner = "app.aoc"
@@ -15,7 +16,7 @@ var (
 	AOCSessionKey = KeyDef{
 		Key: KeyAOCSession,
 		Description: "The session cookie of your Advent of Code login, which puzzle inputs " +
-			"are downloaded with",
+			"are downloaded and answers sent with",
 		Default:     "",
 		Owner:       aocOwner,
 		Secret:      true,
@@ -36,8 +37,16 @@ var (
 		Default:     0,
 		Owner:       aocOwner,
 	}
+	AOCCacheDirKey = KeyDef{
+		Key:      KeyAOCCacheDir,
+		FlagName: "cache-dir",
+		Description: "The directory the answer cache is kept in; empty for orbit's data directory " +
+			"(~/.local/share/orbit/aoc on Linux)",
+		Default: "",
+		Owner:   aocOwner,
+	}
 )
 
 func aocKeys() []KeyDef {
-	return []KeyDef{AOCSessionKey, AOCYearKey, AOCDayKey}
+	return []KeyDef{AOCSessionKey, AOCYearKey, AOCDayKey, AOCCacheDirKey}
 }
