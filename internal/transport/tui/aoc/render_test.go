@@ -92,3 +92,17 @@ func TestALinkWithAControlCharacterIsNotALink(t *testing.T) {
 		t.Fatalf("a link with a control character became %q", link)
 	}
 }
+
+func TestNoForceHintForAPartSolved(t *testing.T) {
+	entry := core.Entry{Key: core.Key{Year: 2026, Day: 2, Part: 1}}
+	entry.Record("7", core.Reply{Verdict: core.Right}, now)
+	var out bytes.Buffer
+	sub := appaoc.Submission{Puzzle: core.Puzzle{Year: 2026, Day: 2}, Part: 1, Answer: "8",
+		Refusal: entry.Check("8", now), Entry: entry}
+	if err := RenderSubmission(&out, sub, now); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "the right answer to part 1 is 7") || strings.Contains(out.String(), "--force") {
+		t.Fatalf("got:\n%s", out.String())
+	}
+}

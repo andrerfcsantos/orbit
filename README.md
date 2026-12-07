@@ -368,6 +368,8 @@ so far rule out isn't sent:
   too high (for answers that are whole numbers),
 - any but the right answer, once it is known; the right answer itself is
   reported right again, with nothing sent,
+- any to a part known solved elsewhere, whose answer orb doesn't know (Advent
+  of Code said it was answered at the wrong level),
 - any before the wait Advent of Code asked for is over,
 - part 1's right answer, when the part was taken to be part 2 rather than
   given: it's likelier your program printing part 1's answer again. `--part 2`

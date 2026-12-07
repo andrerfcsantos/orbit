@@ -129,6 +129,9 @@ const (
 	NotBelow RefusalReason = "not-below"
 	// Wait is an answer given before Advent of Code takes another.
 	Wait RefusalReason = "wait"
+	// Solved is any answer to a part solved elsewhere, whose answer isn't
+	// known: Advent of Code takes no more answers to it.
+	Solved RefusalReason = "solved"
 	// PartOneAnswer is part one's right answer, sent to part two only because
 	// the part was not given.
 	PartOneAnswer RefusalReason = "part-one-answer"
@@ -154,6 +157,9 @@ func (e Entry) Check(answer string, now time.Time) *Refusal {
 			return &Refusal{Reason: AlreadyRight, Because: e.right()}
 		}
 		return &Refusal{Reason: NotTheAnswer, Because: e.right()}
+	}
+	if e.Solved {
+		return &Refusal{Reason: Solved}
 	}
 	for _, attempt := range e.Attempts {
 		if attempt.Verdict.Judged() && attempt.Verdict != Right && answer == attempt.Answer {
@@ -266,17 +272,24 @@ func (c Cache) Check(key Key, answer string, now time.Time, guessed, force bool)
 
 // Record keeps what Advent of Code replied to an answer to a part, and returns
 // what is known of the part now. Part two answered right means part one is
-// solved too, whether or not it was solved here.
+// solved too, whether or not it was solved here; part two answered at the
+// wrong level, once part one is solved, means part two is.
 func (c *Cache) Record(key Key, answer string, reply Reply, now time.Time) Entry {
 	entry := c.Entry(key)
 	entry.Record(answer, reply, now)
 	c.Put(entry)
-	if key.Part == 2 && reply.Verdict == Right {
-		one := c.Entry(Key{Year: key.Year, Day: key.Day, Part: 1, Input: key.Input})
-		if !one.Solved {
-			one.Solved = true
-			c.Put(one)
-		}
+	if key.Part != 2 {
+		return entry
+	}
+	one := c.Entry(Key{Year: key.Year, Day: key.Day, Part: 1, Input: key.Input})
+	switch {
+	case reply.Verdict == Right && !one.Solved:
+		one.Solved = true
+		c.Put(one)
+	// Part two at the wrong level is solved, or locked behind part one.
+	case reply.Verdict == WrongLevel && one.Solved:
+		entry.Solved = true
+		c.Put(entry)
 	}
 	return entry
 }

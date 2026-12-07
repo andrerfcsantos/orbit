@@ -254,3 +254,23 @@ func TestNextPartIsPartOneForItsAnswerOnceBothAreSolved(t *testing.T) {
 		t.Fatalf("NextPart(part 2's answer) = %d, want 2", got)
 	}
 }
+
+func TestPartTwoAtTheWrongLevelIsSolvedOncePartOneIs(t *testing.T) {
+	var c Cache
+	one := Key{Year: 2026, Day: 2, Part: 1, Input: "a"}
+	two := Key{Year: 2026, Day: 2, Part: 2, Input: "a"}
+	// Part one may be locked yet: nothing is known.
+	if e := c.Record(two, "5", reply(WrongLevel, 0), start); e.Solved {
+		t.Fatalf("part 2 = %+v, with part 1 unknown", e)
+	}
+	c.Record(one, "4", reply(WrongLevel, 0), start)
+	if e := c.Record(two, "5", reply(WrongLevel, 0), start); !e.Solved || e.Answer != "" {
+		t.Fatalf("part 2 = %+v", e)
+	}
+	if r := c.Check(two, "6", start, false, false); r == nil || r.Reason != Solved {
+		t.Fatalf("Check(a solved part) = %+v", r)
+	}
+	if r := c.Check(two, "6", start, false, true); r != nil {
+		t.Fatalf("Check(a solved part, forced) = %+v", r)
+	}
+}

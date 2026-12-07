@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -86,7 +87,10 @@ func RenderSubmission(w io.Writer, sub appaoc.Submission, now time.Time) error {
 				p.emphasis.Render(clock(sub.Entry.RetryAt, now)), wait(sub.Entry.RetryAt.Sub(now)))
 		}
 	}
-	if r := sub.Refusal; r != nil && r.Reason != core.AlreadyRight && r.Reason != core.PartOneAnswer {
+	// A part solved takes no answer, forced or not; part 1's answer goes to
+	// part 2 with --part 2.
+	if r := sub.Refusal; r != nil && !slices.Contains([]core.RefusalReason{
+		core.AlreadyRight, core.NotTheAnswer, core.Solved, core.PartOneAnswer}, r.Reason) {
 		fmt.Fprintf(&b, "  %s\n", p.quiet.Render("--force sends it anyway."))
 	}
 	_, err := io.WriteString(w, b.String())
@@ -110,7 +114,11 @@ func verdict(b *strings.Builder, p palette, sub appaoc.Submission) {
 		if sub.Part == 1 {
 			fmt.Fprintf(b, "%s Not judged: part 1 is solved already. Send part 2's answer with --part 2.\n", p.wrong.Render("✗"))
 		} else {
-			fmt.Fprintf(b, "%s Not judged: part 2 is solved already, or part 1 isn't yet.\n", p.wrong.Render("✗"))
+			if sub.Entry.Solved {
+				fmt.Fprintf(b, "%s Not judged: part 2 is solved already.\n", p.wrong.Render("✗"))
+			} else {
+				fmt.Fprintf(b, "%s Not judged: part 2 is solved already, or part 1 isn't yet.\n", p.wrong.Render("✗"))
+			}
 		}
 	default:
 		fmt.Fprintf(b, "%s orb can't tell what Advent of Code made of the answer: read its reply above.\n", p.wrong.Render("?"))
@@ -144,6 +152,9 @@ func refusal(b *strings.Builder, p palette, sub appaoc.Submission) {
 			p.wrong.Render("✗"), answer, because, when)
 	case core.Wait:
 		fmt.Fprintf(b, "%s Not sent: the last answer was too recent.\n", p.wrong.Render("✗"))
+	case core.Solved:
+		fmt.Fprintf(b, "%s Not sent: part %d is solved already, so Advent of Code takes no more answers to it.\n",
+			p.wrong.Render("✗"), sub.Part)
 	case core.PartOneAnswer:
 		fmt.Fprintf(b, "%s Not sent: %s is the right answer to part 1%s. If it is part 2's too, give --part 2.\n",
 			p.wrong.Render("✗"), p.star.Render(because), when)
