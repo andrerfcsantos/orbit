@@ -105,7 +105,9 @@ func ReadReply(article Article) Reply {
 	lower := strings.ToLower(text)
 	reply := Reply{Verdict: Unknown, Article: article}
 	switch {
-	case strings.Contains(lower, "that's the right answer"):
+	// The last star of an event is met with congratulations instead.
+	case strings.Contains(lower, "that's the right answer"),
+		strings.Contains(lower, "you've finished every puzzle"):
 		reply.Verdict = Right
 	case strings.Contains(lower, "that's not the right answer"):
 		reply.Verdict = Wrong

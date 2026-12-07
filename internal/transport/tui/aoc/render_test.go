@@ -106,3 +106,16 @@ func TestNoForceHintForAPartSolved(t *testing.T) {
 		t.Fatalf("got:\n%s", out.String())
 	}
 }
+
+func TestTheLastDaysPartTwoMayNotBeOpen(t *testing.T) {
+	reply := core.Reply{Verdict: core.WrongLevel}
+	var out bytes.Buffer
+	sub := appaoc.Submission{Puzzle: core.Puzzle{Year: 2025, Day: 12}, Part: 2, Answer: "0", Reply: &reply,
+		Entry: core.Entry{Key: core.Key{Year: 2025, Day: 12, Part: 2}}}
+	if err := RenderSubmission(&out, sub, now); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "every other star") {
+		t.Fatalf("got:\n%s", out.String())
+	}
+}

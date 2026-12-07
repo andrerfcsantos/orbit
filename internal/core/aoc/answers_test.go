@@ -24,6 +24,7 @@ func TestReadReplyReadsEachVerdict(t *testing.T) {
 		{"You gave an answer too recently; you have to wait after submitting an answer before trying again.  You have 1m 2s left to wait.", TooSoon, time.Minute + 2*time.Second},
 		{"You gave an answer too recently; you have to wait after submitting an answer before trying again.  You have 23s left to wait.", TooSoon, 23 * time.Second},
 		{"You don't seem to be solving the right level.  Did you already complete it?", WrongLevel, 0},
+		{"Congratulations!  You've finished every puzzle in Advent of Code 2025!  I hope you had as much fun solving them as I had making them for you.", Right, 0},
 		{"Something else entirely.", Unknown, 0},
 	}
 	for _, test := range tests {

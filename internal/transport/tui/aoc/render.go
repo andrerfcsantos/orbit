@@ -116,6 +116,9 @@ func verdict(b *strings.Builder, p palette, sub appaoc.Submission) {
 		} else {
 			if sub.Entry.Solved {
 				fmt.Fprintf(b, "%s Not judged: part 2 is solved already.\n", p.wrong.Render("✗"))
+			} else if sub.Puzzle.Day == core.Days(sub.Puzzle.Year) {
+				fmt.Fprintf(b, "%s Not judged: part 2 is solved already, or isn't open yet: on an event's last day, "+
+					"it opens once part 1 and every other star are.\n", p.wrong.Render("✗"))
 			} else {
 				fmt.Fprintf(b, "%s Not judged: part 2 is solved already, or part 1 isn't yet.\n", p.wrong.Render("✗"))
 			}
