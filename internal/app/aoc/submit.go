@@ -102,13 +102,11 @@ func (s Service) Submit(ctx context.Context, a Answer) (Submission, error) {
 	sub.Entry = cache.Entry(key)
 	logging.AddFields(ctx, zap.Int("aoc.cache.attempts", len(sub.Entry.Attempts)))
 
-	if !a.Force {
-		if sub.Refusal = cache.Check(key, answer, s.now(), a.Part == 0); sub.Refusal != nil {
-			logging.AddFields(ctx, zap.String("aoc.refused", string(sub.Refusal.Reason)))
-			logging.Summarize(ctx, fmt.Sprintf("did not send the answer to %s, part %d: %s",
-				puzzle, sub.Part, sub.Refusal.Reason))
-			return sub, nil
-		}
+	if sub.Refusal = cache.Check(key, answer, s.now(), a.Part == 0, a.Force); sub.Refusal != nil {
+		logging.AddFields(ctx, zap.String("aoc.refused", string(sub.Refusal.Reason)))
+		logging.Summarize(ctx, fmt.Sprintf("did not send the answer to %s, part %d: %s",
+			puzzle, sub.Part, sub.Refusal.Reason))
+		return sub, nil
 	}
 
 	article, err := s.Answers.Answer(ctx, puzzle.Year, puzzle.Day, sub.Part, answer)

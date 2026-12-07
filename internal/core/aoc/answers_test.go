@@ -183,14 +183,14 @@ func TestCheckKeepsPartOnesAnswerFromAGuessedPartTwo(t *testing.T) {
 	two := Key{Year: 2026, Day: 2, Part: 2, Input: "a"}
 	c.Record(one, "1458", reply(Right, 0), start)
 
-	if r := c.Check(two, "1458", start, true); r == nil || r.Reason != PartOneAnswer || r.Because.Answer != "1458" {
+	if r := c.Check(two, "1458", start, true, false); r == nil || r.Reason != PartOneAnswer || r.Because.Answer != "1458" {
 		t.Fatalf("Check(guessed part 2, part 1's answer) = %+v", r)
 	}
 	// Given --part 2, it is sent: part two's answer can be part one's.
-	if r := c.Check(two, "1458", start, false); r != nil {
+	if r := c.Check(two, "1458", start, false, false); r != nil {
 		t.Fatalf("Check(part 2, part 1's answer) = %+v", r)
 	}
-	if r := c.Check(two, "99", start, true); r != nil {
+	if r := c.Check(two, "99", start, true, false); r != nil {
 		t.Fatalf("Check(guessed part 2, another answer) = %+v", r)
 	}
 }
@@ -209,5 +209,32 @@ func TestPartTwoRightSolvesPartOne(t *testing.T) {
 	one := c.Entry(Key{Year: 2026, Day: 2, Part: 1, Input: "a"})
 	if !one.Solved || one.Answer != "" || c.NextPart(Puzzle{Year: 2026, Day: 2}, "a") != 2 {
 		t.Fatalf("part 1 = %+v", one)
+	}
+}
+
+func TestForceKeepsPartOnesAnswerFromAGuessedPartTwo(t *testing.T) {
+	var c Cache
+	one := Key{Year: 2026, Day: 2, Part: 1, Input: "a"}
+	two := Key{Year: 2026, Day: 2, Part: 2, Input: "a"}
+	c.Record(one, "1458", reply(Right, 0), start)
+	c.Record(two, "10", reply(TooHigh, time.Minute), start)
+
+	if r := c.Check(two, "1458", start, true, true); r == nil || r.Reason != PartOneAnswer {
+		t.Fatalf("Check(guessed, forced) = %+v, want part 1's answer kept back", r)
+	}
+	// What force is for: an answer the cache rules out, to a part given.
+	if r := c.Check(two, "20", start, false, true); r != nil {
+		t.Fatalf("Check(forced) = %+v", r)
+	}
+}
+
+func TestAnAnswerRightForBothPartsIsRightAgain(t *testing.T) {
+	var c Cache
+	one := Key{Year: 2026, Day: 2, Part: 1, Input: "a"}
+	two := Key{Year: 2026, Day: 2, Part: 2, Input: "a"}
+	c.Record(one, "7", reply(Right, 0), start)
+	c.Record(two, "7", reply(Right, 0), start)
+	if r := c.Check(two, "7", start, true, false); r == nil || r.Reason != AlreadyRight {
+		t.Fatalf("Check() = %+v, want already right", r)
 	}
 }

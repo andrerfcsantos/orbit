@@ -142,7 +142,7 @@ that is the new one, so give --day to answer the day before.
 	}
 	cmd.Flags().IntVarP(&part, "part", "p", 0, "The part the answer is to, 1 or 2 (default: part 2 once part 1 is known solved)")
 	cmd.Flags().StringVarP(&input, "input", "i", "", "The puzzle's input file the answer is for; downloaded when not given")
-	cmd.Flags().BoolVar(&force, "force", false, "Send the answer even when the cache rules it out")
+	cmd.Flags().BoolVar(&force, "force", false, "Send the answer even when the cache rules it out (part 1's answer goes to part 2 only with --part 2)")
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Print what came of the answer as JSON")
 	manager.RegisterStringFlag(cmd, platformconfig.AOCCacheDirKey)
 	return cmd

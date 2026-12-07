@@ -248,14 +248,20 @@ func (c *Cache) Put(entry Entry) {
 // Check says why an answer to a part is not worth sending, as Entry.Check
 // does. guessed is a part that was not given but taken from NextPart: part
 // one's right answer, sent again, is then likelier part one's than part two's.
-func (c Cache) Check(key Key, answer string, now time.Time, guessed bool) *Refusal {
-	if guessed && key.Part == 2 {
+// force skips Entry.Check's reasons, but not that one, which a part given
+// overrides.
+func (c Cache) Check(key Key, answer string, now time.Time, guessed, force bool) *Refusal {
+	entry := c.Entry(key)
+	if guessed && key.Part == 2 && answer != entry.Answer {
 		one := c.Entry(Key{Year: key.Year, Day: key.Day, Part: 1, Input: key.Input})
 		if one.Answer != "" && answer == one.Answer {
 			return &Refusal{Reason: PartOneAnswer, Because: one.right()}
 		}
 	}
-	return c.Entry(key).Check(answer, now)
+	if force {
+		return nil
+	}
+	return entry.Check(answer, now)
 }
 
 // Record keeps what Advent of Code replied to an answer to a part, and returns

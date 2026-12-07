@@ -371,7 +371,7 @@ so far rule out isn't sent:
 - any before the wait Advent of Code asked for is over,
 - part 1's right answer, when the part was taken to be part 2 rather than
   given: it's likelier your program printing part 1's answer again. `--part 2`
-  sends it.
+  sends it, and `--force` doesn't.
 
 Advent of Code judges an answer as the text it is, so `05` isn't `5`: only the
 bounds read answers as numbers. It hands out inputs from a pool, so two accounts
