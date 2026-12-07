@@ -103,7 +103,7 @@ func (s Service) Submit(ctx context.Context, a Answer) (Submission, error) {
 	logging.AddFields(ctx, zap.Int("aoc.cache.attempts", len(sub.Entry.Attempts)))
 
 	if !a.Force {
-		if sub.Refusal = sub.Entry.Check(answer, s.now()); sub.Refusal != nil {
+		if sub.Refusal = cache.Check(key, answer, s.now(), a.Part == 0); sub.Refusal != nil {
 			logging.AddFields(ctx, zap.String("aoc.refused", string(sub.Refusal.Reason)))
 			logging.Summarize(ctx, fmt.Sprintf("did not send the answer to %s, part %d: %s",
 				puzzle, sub.Part, sub.Refusal.Reason))
@@ -129,9 +129,7 @@ func (s Service) Submit(ctx context.Context, a Answer) (Submission, error) {
 		sub.Entry.Record(answer, reply, s.now())
 		return sub, nil
 	}
-	sub.Entry = cache.Entry(key)
-	sub.Entry.Record(answer, reply, s.now())
-	cache.Put(sub.Entry)
+	sub.Entry = cache.Record(key, answer, reply, s.now())
 	if err := s.Cache.Save(cache); err != nil {
 		sub.Unsaved = err
 	}
@@ -154,31 +152,41 @@ func (s Service) Cached(ctx context.Context, filter core.Filter) ([]core.Entry, 
 	return entries, nil
 }
 
+// Forgotten is what Forget removed.
+type Forgotten struct {
+	// Parts is how many parts were known of.
+	Parts int
+	// Unreadable is a cache removed whole, which could not be read, so how
+	// many parts it held is not known.
+	Unreadable bool
+}
+
 // Forget removes what is known of the answers to the puzzles the filter
-// selects, and returns how many parts it knew of. With no filter, the cache
-// is removed whole, even if it can't be read.
-func (s Service) Forget(ctx context.Context, filter core.Filter) (int, error) {
+// selects. With no filter, the cache is removed whole, even if it can't be
+// read.
+func (s Service) Forget(ctx context.Context, filter core.Filter) (Forgotten, error) {
 	if s.Cache == nil {
-		return 0, errors.New("no answer cache")
+		return Forgotten{}, errors.New("no answer cache")
 	}
 	cache, err := s.Cache.Load()
 	if filter == (core.Filter{}) {
 		if err := s.Cache.Clear(); err != nil {
-			return 0, err
+			return Forgotten{}, err
 		}
+		logging.AddFields(ctx, zap.Bool("aoc.cache.unreadable", err != nil))
 		logging.Summarize(ctx, "cleared the answer cache")
-		return len(cache.Entries), nil
+		return Forgotten{Parts: len(cache.Entries), Unreadable: err != nil}, nil
 	}
 	if err != nil {
-		return 0, err
+		return Forgotten{}, err
 	}
 	removed := cache.Remove(filter)
 	if removed > 0 {
 		if err := s.Cache.Save(cache); err != nil {
-			return 0, err
+			return Forgotten{}, err
 		}
 	}
 	logging.AddFields(ctx, zap.Int("aoc.cache.removed", removed))
 	logging.Summarize(ctx, fmt.Sprintf("removed %d cached parts", removed))
-	return removed, nil
+	return Forgotten{Parts: removed}, nil
 }

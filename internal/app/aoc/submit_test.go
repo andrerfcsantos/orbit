@@ -169,15 +169,18 @@ func TestForgetRemovesWhatTheFilterSelects(t *testing.T) {
 		cache.cache.Put(core.Entry{Key: core.Key{Year: 2026, Day: day, Part: 1, Input: "a"}})
 	}
 	service := Service{Cache: cache}
-	if n, err := service.Forget(context.Background(), core.Filter{Year: 2026, Day: 2}); err != nil || n != 1 {
-		t.Fatalf("Forget(day 2) = %d, %v", n, err)
+	if f, err := service.Forget(context.Background(), core.Filter{Year: 2026, Day: 2}); err != nil || f.Parts != 1 || f.Unreadable {
+		t.Fatalf("Forget(day 2) = %+v, %v", f, err)
 	}
 	if entries, _ := service.Cached(context.Background(), core.Filter{}); len(entries) != 1 || entries[0].Day != 1 {
 		t.Fatalf("left %+v", entries)
 	}
 	// Everything is forgotten even when the cache can't be read.
 	cache.loadErr = errors.New("broken")
-	if _, err := service.Forget(context.Background(), core.Filter{}); err != nil {
-		t.Fatalf("Forget(everything) = %v", err)
+	if _, err := service.Forget(context.Background(), core.Filter{Day: 1}); err == nil {
+		t.Fatal("Forget(day 1) of a broken cache succeeded")
+	}
+	if f, err := service.Forget(context.Background(), core.Filter{}); err != nil || !f.Unreadable {
+		t.Fatalf("Forget(everything) = %+v, %v", f, err)
 	}
 }

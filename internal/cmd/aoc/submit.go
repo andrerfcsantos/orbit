@@ -247,11 +247,15 @@ answers are sent whatever they are. It asks first, unless --yes.`,
 					return nil
 				}
 			}
-			removed, err := service.Forget(cmd.Context(), filter)
+			forgotten, err := service.Forget(cmd.Context(), filter)
 			if err != nil {
 				return cacheFailure(err)
 			}
-			fmt.Fprintf(out, "Forgot the answers to %d %s.\n", removed, parts(removed))
+			if forgotten.Unreadable {
+				fmt.Fprintln(out, "Removed the answer cache, which couldn't be read.")
+				return nil
+			}
+			fmt.Fprintf(out, "Forgot the answers to %d %s.\n", forgotten.Parts, parts(forgotten.Parts))
 			return nil
 		},
 	}

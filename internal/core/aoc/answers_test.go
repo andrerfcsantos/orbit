@@ -176,3 +176,38 @@ func TestCleanAnswer(t *testing.T) {
 		}
 	}
 }
+
+func TestCheckKeepsPartOnesAnswerFromAGuessedPartTwo(t *testing.T) {
+	var c Cache
+	one := Key{Year: 2026, Day: 2, Part: 1, Input: "a"}
+	two := Key{Year: 2026, Day: 2, Part: 2, Input: "a"}
+	c.Record(one, "1458", reply(Right, 0), start)
+
+	if r := c.Check(two, "1458", start, true); r == nil || r.Reason != PartOneAnswer || r.Because.Answer != "1458" {
+		t.Fatalf("Check(guessed part 2, part 1's answer) = %+v", r)
+	}
+	// Given --part 2, it is sent: part two's answer can be part one's.
+	if r := c.Check(two, "1458", start, false); r != nil {
+		t.Fatalf("Check(part 2, part 1's answer) = %+v", r)
+	}
+	if r := c.Check(two, "99", start, true); r != nil {
+		t.Fatalf("Check(guessed part 2, another answer) = %+v", r)
+	}
+}
+
+func TestPartTwoRightSolvesPartOne(t *testing.T) {
+	var c Cache
+	two := Key{Year: 2026, Day: 2, Part: 2, Input: "a"}
+	c.Record(two, "7", reply(TooLow, time.Minute), start)
+	if c.NextPart(Puzzle{Year: 2026, Day: 2}, "a") != 1 {
+		t.Fatal("a wrong part 2 answer solved part 1")
+	}
+	entry := c.Record(two, "8", reply(Right, 0), start.Add(time.Minute))
+	if !entry.Solved || entry.Answer != "8" {
+		t.Fatalf("part 2 = %+v", entry)
+	}
+	one := c.Entry(Key{Year: 2026, Day: 2, Part: 1, Input: "a"})
+	if !one.Solved || one.Answer != "" || c.NextPart(Puzzle{Year: 2026, Day: 2}, "a") != 2 {
+		t.Fatalf("part 1 = %+v", one)
+	}
+}

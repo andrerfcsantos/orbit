@@ -349,7 +349,9 @@ until then. An answer of `-` is read from stdin. `--json` prints all of it as
 one document. The exit code is 0 for the right answer, and 1 for anything else.
 
 `-p`/`--part` is 1 or 2. Without it, it's part 1, or part 2 once part 1 is known
-solved. `-i`/`--input` names the file holding the input the answer was worked out
+solved: from a right answer to part 1 or to part 2, or from a reply saying part 1
+is solved already.
+`-i`/`--input` names the file holding the input the answer was worked out
 from. Without it, the input is downloaded again for each answer, so give it when
 you have it. Without `--day`, the answer goes to today's puzzle: just after
 midnight US Eastern, that's the new one, so give `--day` to answer the day
@@ -366,7 +368,10 @@ so far rule out isn't sent:
   too high (for answers that are whole numbers),
 - any but the right answer, once it is known; the right answer itself is
   reported right again, with nothing sent,
-- any before the wait Advent of Code asked for is over.
+- any before the wait Advent of Code asked for is over,
+- part 1's right answer, when the part was taken to be part 2 rather than
+  given: it's likelier your program printing part 1's answer again. `--part 2`
+  sends it.
 
 Advent of Code judges an answer as the text it is, so `05` isn't `5`: only the
 bounds read answers as numbers. It hands out inputs from a pool, so two accounts

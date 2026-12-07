@@ -129,6 +129,9 @@ const (
 	NotBelow RefusalReason = "not-below"
 	// Wait is an answer given before Advent of Code takes another.
 	Wait RefusalReason = "wait"
+	// PartOneAnswer is part one's right answer, sent to part two only because
+	// the part was not given.
+	PartOneAnswer RefusalReason = "part-one-answer"
 )
 
 // Refusal says why an answer is not worth sending.
@@ -147,16 +150,10 @@ type Refusal struct {
 // read answers as numbers.
 func (e Entry) Check(answer string, now time.Time) *Refusal {
 	if e.Answer != "" {
-		right := Attempt{Answer: e.Answer, Verdict: Right}
-		for _, attempt := range e.Attempts {
-			if attempt.Verdict == Right {
-				right = attempt
-			}
-		}
 		if answer == e.Answer {
-			return &Refusal{Reason: AlreadyRight, Because: right}
+			return &Refusal{Reason: AlreadyRight, Because: e.right()}
 		}
-		return &Refusal{Reason: NotTheAnswer, Because: right}
+		return &Refusal{Reason: NotTheAnswer, Because: e.right()}
 	}
 	for _, attempt := range e.Attempts {
 		if attempt.Verdict.Judged() && attempt.Verdict != Right && answer == attempt.Answer {
@@ -176,6 +173,17 @@ func (e Entry) Check(answer string, now time.Time) *Refusal {
 		return &Refusal{Reason: Wait, RetryAt: e.RetryAt}
 	}
 	return nil
+}
+
+// right is the attempt that was right.
+func (e Entry) right() Attempt {
+	right := Attempt{Answer: e.Answer, Verdict: Right}
+	for _, attempt := range e.Attempts {
+		if attempt.Verdict == Right {
+			right = attempt
+		}
+	}
+	return right
 }
 
 // bound finds the attempt that set a bound.
@@ -235,6 +243,36 @@ func (c *Cache) Put(entry Entry) {
 		}
 	}
 	c.Entries = append(c.Entries, entry)
+}
+
+// Check says why an answer to a part is not worth sending, as Entry.Check
+// does. guessed is a part that was not given but taken from NextPart: part
+// one's right answer, sent again, is then likelier part one's than part two's.
+func (c Cache) Check(key Key, answer string, now time.Time, guessed bool) *Refusal {
+	if guessed && key.Part == 2 {
+		one := c.Entry(Key{Year: key.Year, Day: key.Day, Part: 1, Input: key.Input})
+		if one.Answer != "" && answer == one.Answer {
+			return &Refusal{Reason: PartOneAnswer, Because: one.right()}
+		}
+	}
+	return c.Entry(key).Check(answer, now)
+}
+
+// Record keeps what Advent of Code replied to an answer to a part, and returns
+// what is known of the part now. Part two answered right means part one is
+// solved too, whether or not it was solved here.
+func (c *Cache) Record(key Key, answer string, reply Reply, now time.Time) Entry {
+	entry := c.Entry(key)
+	entry.Record(answer, reply, now)
+	c.Put(entry)
+	if key.Part == 2 && reply.Verdict == Right {
+		one := c.Entry(Key{Year: key.Year, Day: key.Day, Part: 1, Input: key.Input})
+		if !one.Solved {
+			one.Solved = true
+			c.Put(one)
+		}
+	}
+	return entry
 }
 
 // NextPart is the part to answer: part two once part one is known solved.

@@ -122,6 +122,12 @@ func TestSubmitTheRightAnswerAndThenPartTwo(t *testing.T) {
 	if !strings.Contains(got.log, "aoc.input.source=file") {
 		t.Errorf("log entry: %s", got.log)
 	}
+	// Part 1's answer again, with no --part, isn't sent to part 2.
+	got = run(t, "aoc", "submit", "42", "--year", "2025", "--day", "2", "-i", input)
+	if code(got.err) != exit.Failure || !strings.Contains(got.stdout, "Not sent: 42 is the right answer to part 1") ||
+		len(*sent) != 1 {
+		t.Fatalf("exit %d, sent %v, stdout:\n%s", code(got.err), *sent, got.stdout)
+	}
 	got = run(t, "aoc", "submit", "43", "--year", "2025", "--day", "2", "-i", input)
 	if got.err != nil || !strings.Contains(got.stdout, "★ 43 is the right answer to part 2.") ||
 		!strings.Contains(got.stdout, "You have completed Day 2!") {

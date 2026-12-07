@@ -86,7 +86,7 @@ func RenderSubmission(w io.Writer, sub appaoc.Submission, now time.Time) error {
 				p.emphasis.Render(clock(sub.Entry.RetryAt, now)), wait(sub.Entry.RetryAt.Sub(now)))
 		}
 	}
-	if sub.Refusal != nil && sub.Refusal.Reason != core.AlreadyRight {
+	if r := sub.Refusal; r != nil && r.Reason != core.AlreadyRight && r.Reason != core.PartOneAnswer {
 		fmt.Fprintf(&b, "  %s\n", p.quiet.Render("--force sends it anyway."))
 	}
 	_, err := io.WriteString(w, b.String())
@@ -144,6 +144,9 @@ func refusal(b *strings.Builder, p palette, sub appaoc.Submission) {
 			p.wrong.Render("✗"), answer, because, when)
 	case core.Wait:
 		fmt.Fprintf(b, "%s Not sent: the last answer was too recent.\n", p.wrong.Render("✗"))
+	case core.PartOneAnswer:
+		fmt.Fprintf(b, "%s Not sent: %s is the right answer to part 1%s. If it is part 2's too, give --part 2.\n",
+			p.wrong.Render("✗"), p.star.Render(because), when)
 	}
 }
 
