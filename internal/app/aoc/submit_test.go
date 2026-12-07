@@ -7,6 +7,7 @@ import (
 	"time"
 
 	core "github.com/andrerfcsantos/orbit/internal/core/aoc"
+	platformaoc "github.com/andrerfcsantos/orbit/internal/platform/aoc"
 )
 
 type sent struct {
@@ -176,6 +177,10 @@ func TestForgetRemovesWhatTheFilterSelects(t *testing.T) {
 		t.Fatalf("left %+v", entries)
 	}
 	// Everything is forgotten even when the cache can't be read.
+	cache.loadErr = platformaoc.ErrNewerCache
+	if f, err := service.Forget(context.Background(), core.Filter{}); err != nil || !f.Unreadable || !f.Newer {
+		t.Fatalf("Forget(a newer cache) = %+v, %v", f, err)
+	}
 	cache.loadErr = errors.New("broken")
 	if _, err := service.Forget(context.Background(), core.Filter{Day: 1}); err == nil {
 		t.Fatal("Forget(day 1) of a broken cache succeeded")

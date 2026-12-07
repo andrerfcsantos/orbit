@@ -281,12 +281,18 @@ func (c *Cache) Record(key Key, answer string, reply Reply, now time.Time) Entry
 	return entry
 }
 
-// NextPart is the part to answer: part two once part one is known solved.
-func (c Cache) NextPart(puzzle Puzzle, input string) int {
-	if c.Entry(Key{Year: puzzle.Year, Day: puzzle.Day, Part: 1, Input: input}).Solved {
-		return 2
+// NextPart is the part an answer is to, when it was not given: part two once
+// part one is known solved, unless both are and the answer is part one's.
+func (c Cache) NextPart(puzzle Puzzle, input, answer string) int {
+	one := c.Entry(Key{Year: puzzle.Year, Day: puzzle.Day, Part: 1, Input: input})
+	if !one.Solved {
+		return 1
 	}
-	return 1
+	two := c.Entry(Key{Year: puzzle.Year, Day: puzzle.Day, Part: 2, Input: input})
+	if one.Answer != "" && two.Answer != "" && answer == one.Answer && answer != two.Answer {
+		return 1
+	}
+	return 2
 }
 
 // Filter selects entries by year and day; zero selects every one.

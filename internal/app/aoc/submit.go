@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	core "github.com/andrerfcsantos/orbit/internal/core/aoc"
+	platformaoc "github.com/andrerfcsantos/orbit/internal/platform/aoc"
 	"github.com/andrerfcsantos/orbit/internal/platform/logging"
 	"go.uber.org/zap"
 )
@@ -95,7 +96,7 @@ func (s Service) Submit(ctx context.Context, a Answer) (Submission, error) {
 	}
 	sub := Submission{Puzzle: puzzle, Part: a.Part, Answer: answer, Input: core.InputID(input)}
 	if sub.Part == 0 {
-		sub.Part = cache.NextPart(puzzle, sub.Input)
+		sub.Part = cache.NextPart(puzzle, sub.Input, answer)
 	}
 	logging.AddFields(ctx, zap.Int("aoc.part", sub.Part), zap.Bool("aoc.force", a.Force))
 	key := core.Key{Year: puzzle.Year, Day: puzzle.Day, Part: sub.Part, Input: sub.Input}
@@ -157,6 +158,8 @@ type Forgotten struct {
 	// Unreadable is a cache removed whole, which could not be read, so how
 	// many parts it held is not known.
 	Unreadable bool
+	// Newer is a cache removed whole that a newer orb wrote.
+	Newer bool
 }
 
 // Forget removes what is known of the answers to the puzzles the filter
@@ -173,7 +176,8 @@ func (s Service) Forget(ctx context.Context, filter core.Filter) (Forgotten, err
 		}
 		logging.AddFields(ctx, zap.Bool("aoc.cache.unreadable", err != nil))
 		logging.Summarize(ctx, "cleared the answer cache")
-		return Forgotten{Parts: len(cache.Entries), Unreadable: err != nil}, nil
+		return Forgotten{Parts: len(cache.Entries), Unreadable: err != nil,
+			Newer: errors.Is(err, platformaoc.ErrNewerCache)}, nil
 	}
 	if err != nil {
 		return Forgotten{}, err

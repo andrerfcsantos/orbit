@@ -151,8 +151,8 @@ func TestCacheKeysByInput(t *testing.T) {
 	e.Record("7", reply(Right, 0), start)
 	c.Put(e)
 
-	if c.NextPart(puzzle, mine) != 2 || c.NextPart(puzzle, theirs) != 1 {
-		t.Errorf("NextPart: mine %d, theirs %d", c.NextPart(puzzle, mine), c.NextPart(puzzle, theirs))
+	if c.NextPart(puzzle, mine, "") != 2 || c.NextPart(puzzle, theirs, "") != 1 {
+		t.Errorf("NextPart: mine %d, theirs %d", c.NextPart(puzzle, mine, ""), c.NextPart(puzzle, theirs, ""))
 	}
 	if r := c.Entry(Key{Year: 2026, Day: 2, Part: 1, Input: theirs}).Check("8", start); r != nil {
 		t.Errorf("another input's answer was ruled out: %+v", r)
@@ -199,7 +199,7 @@ func TestPartTwoRightSolvesPartOne(t *testing.T) {
 	var c Cache
 	two := Key{Year: 2026, Day: 2, Part: 2, Input: "a"}
 	c.Record(two, "7", reply(TooLow, time.Minute), start)
-	if c.NextPart(Puzzle{Year: 2026, Day: 2}, "a") != 1 {
+	if c.NextPart(Puzzle{Year: 2026, Day: 2}, "a", "") != 1 {
 		t.Fatal("a wrong part 2 answer solved part 1")
 	}
 	entry := c.Record(two, "8", reply(Right, 0), start.Add(time.Minute))
@@ -207,7 +207,7 @@ func TestPartTwoRightSolvesPartOne(t *testing.T) {
 		t.Fatalf("part 2 = %+v", entry)
 	}
 	one := c.Entry(Key{Year: 2026, Day: 2, Part: 1, Input: "a"})
-	if !one.Solved || one.Answer != "" || c.NextPart(Puzzle{Year: 2026, Day: 2}, "a") != 2 {
+	if !one.Solved || one.Answer != "" || c.NextPart(Puzzle{Year: 2026, Day: 2}, "a", "") != 2 {
 		t.Fatalf("part 1 = %+v", one)
 	}
 }
@@ -236,5 +236,21 @@ func TestAnAnswerRightForBothPartsIsRightAgain(t *testing.T) {
 	c.Record(two, "7", reply(Right, 0), start)
 	if r := c.Check(two, "7", start, true, false); r == nil || r.Reason != AlreadyRight {
 		t.Fatalf("Check() = %+v, want already right", r)
+	}
+}
+
+func TestNextPartIsPartOneForItsAnswerOnceBothAreSolved(t *testing.T) {
+	var c Cache
+	puzzle := Puzzle{Year: 2026, Day: 2}
+	c.Record(Key{Year: 2026, Day: 2, Part: 1, Input: "a"}, "1458", reply(Right, 0), start)
+	if got := c.NextPart(puzzle, "a", "1458"); got != 2 {
+		t.Fatalf("NextPart(part 1's answer, part 2 unsolved) = %d, want 2, for the guard", got)
+	}
+	c.Record(Key{Year: 2026, Day: 2, Part: 2, Input: "a"}, "99", reply(Right, 0), start)
+	if got := c.NextPart(puzzle, "a", "1458"); got != 1 {
+		t.Fatalf("NextPart(part 1's answer, both solved) = %d, want 1", got)
+	}
+	if got := c.NextPart(puzzle, "a", "99"); got != 2 {
+		t.Fatalf("NextPart(part 2's answer) = %d, want 2", got)
 	}
 }

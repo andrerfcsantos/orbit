@@ -236,6 +236,10 @@ answers are sent whatever they are. It asks first, unless --yes.`,
 					question = fmt.Sprintf("Forget the answers to %d %s?", len(entries), parts(len(entries)))
 				} else if filter != (core.Filter{}) {
 					return cacheFailure(err)
+				} else if errors.Is(err, platformaoc.ErrNewerCache) {
+					question = "A newer orb wrote the answer cache, which this one can't read. Remove it anyway?"
+				} else {
+					question = "The answer cache can't be read. Remove it?"
 				}
 				prompter := prompt.Prompter{Ctx: cmd.Context(), In: cmd.InOrStdin(), Out: cmd.ErrOrStderr()}
 				ok, err := prompter.Confirm(question)
@@ -251,7 +255,11 @@ answers are sent whatever they are. It asks first, unless --yes.`,
 			if err != nil {
 				return cacheFailure(err)
 			}
-			if forgotten.Unreadable {
+			switch {
+			case forgotten.Newer:
+				fmt.Fprintln(out, "Removed the answer cache, which a newer orb wrote.")
+				return nil
+			case forgotten.Unreadable:
 				fmt.Fprintln(out, "Removed the answer cache, which couldn't be read.")
 				return nil
 			}
@@ -352,7 +360,7 @@ func cacheFailure(err error) error {
 		return exit.Fail(fmt.Errorf("%w: update orb to use it", err))
 	}
 	if errors.Is(err, platformaoc.ErrUnreadableCache) {
-		return exit.Fail(fmt.Errorf("%w: orb aoc cache clear starts it over", err))
+		return exit.Fail(fmt.Errorf("%w: orb aoc cache clear, without --day or --year, starts it over", err))
 	}
 	return exit.Fail(err)
 }
