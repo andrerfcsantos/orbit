@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -114,7 +115,10 @@ orb aoc submit --part 2 0 claims its star, as the site's button does.
 			if err != nil {
 				return err
 			}
-			service, _ := newService(runtime, session, nil)
+			service, _, err := newService(runtime, session, nil)
+			if err != nil {
+				return err
+			}
 
 			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 			defer stop()
@@ -183,7 +187,10 @@ lists the parts of every puzzle answered that year, or ever.
 			if err != nil {
 				return err
 			}
-			service, path := newService(runtime, "", nil)
+			service, path, err := newService(runtime, "", nil)
+			if err != nil {
+				return err
+			}
 			entries, err := service.Cached(cmd.Context(), filter)
 			if err != nil {
 				return cacheFailure(err)
@@ -227,7 +234,10 @@ answers are sent whatever they are. It asks first, unless --yes.`,
 			if err != nil {
 				return err
 			}
-			service, _ := newService(runtime, "", nil)
+			service, _, err := newService(runtime, "", nil)
+			if err != nil {
+				return err
+			}
 			out := cmd.OutOrStdout()
 			if !yes {
 				if !prompt.IsTerminal(cmd.InOrStdin()) || !prompt.IsTerminal(cmd.ErrOrStderr()) {
@@ -285,9 +295,12 @@ func parts(n int) string {
 }
 
 // newService builds the service, and returns the path of the answer cache.
-func newService(runtime *app.Runtime, session string, now func() time.Time) (appaoc.Service, string) {
+func newService(runtime *app.Runtime, session string, now func() time.Time) (appaoc.Service, string, error) {
 	client := platformaoc.Client{BaseURL: baseURL, Session: session, UserAgent: userAgent(runtime)}
-	dir := runtime.Config.GetString(platformconfig.KeyAOCCacheDir)
+	dir, err := cacheDir(runtime.Config.GetString(platformconfig.KeyAOCCacheDir))
+	if err != nil {
+		return appaoc.Service{}, "", err
+	}
 	if dir == "" {
 		name := runtime.Name
 		if name == "" {
@@ -301,7 +314,24 @@ func newService(runtime *app.Runtime, session string, now func() time.Time) (app
 		Answers: client,
 		Cache:   platformaoc.Store{Path: path},
 		Now:     now,
-	}, path
+	}, path, nil
+}
+
+// cacheDir reads aoc.cache-dir, which a shell may not have expanded: ~/ is
+// the home directory, and any other relative path is refused, since it would
+// be a cache of its own in every directory orb is run from.
+func cacheDir(dir string) (string, error) {
+	if rest, ok := strings.CutPrefix(dir, "~"); ok && (rest == "" || rest[0] == '/' || rest[0] == filepath.Separator) {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", exit.Fail(fmt.Errorf("finding the home directory for %s: %w", platformconfig.KeyAOCCacheDir, err))
+		}
+		return filepath.Join(home, rest), nil
+	}
+	if dir != "" && !filepath.IsAbs(dir) {
+		return "", exit.Usage(fmt.Errorf("%s is a relative path: give it whole, or starting with ~/", platformconfig.KeyAOCCacheDir))
+	}
+	return dir, nil
 }
 
 // puzzleFlags reads --year and --day.

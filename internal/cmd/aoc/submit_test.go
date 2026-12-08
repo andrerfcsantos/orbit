@@ -237,3 +237,20 @@ func TestJSONIsNotMixedWithLogsOnStdout(t *testing.T) {
 		t.Fatalf("sent %v", *sent)
 	}
 }
+
+func TestCacheDirExpandsHomeAndRefusesRelativePaths(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	abs := filepath.Join(t.TempDir(), "aoc")
+	for in, want := range map[string]string{"": "", "~": home, "~/aoc": filepath.Join(home, "aoc"), abs: abs} {
+		if got, err := cacheDir(in); err != nil || got != want {
+			t.Errorf("cacheDir(%q) = %q, %v; want %q", in, got, err, want)
+		}
+	}
+	for _, bad := range []string{"aoc-cache", "./aoc", "~other/aoc"} {
+		if _, err := cacheDir(bad); code(err) != exit.UsageCode || strings.Contains(err.Error(), bad) {
+			t.Errorf("cacheDir(%q) = %v, want a usage error that doesn't quote it", bad, err)
+		}
+	}
+}

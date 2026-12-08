@@ -387,7 +387,8 @@ can have the same input, and share what the cache knows of it. If you answer as
 more than one account, give each its own `--cache-dir`.
 
 `--force` sends it anyway, and the reply is kept as any other. The cache is the
-file `answers.json`, in `aoc.cache-dir`, or in orbit's data directory:
+file `answers.json`, in `aoc.cache-dir` (a full path, or one starting with `~/`),
+or in orbit's data directory:
 `~/.local/share/orbit/aoc` on Linux (`$XDG_DATA_HOME/orbit/aoc`),
 `~/Library/Application Support/orbit/data/aoc` on macOS, and
 `%LOCALAPPDATA%\orbit\Data\aoc` on Windows.

@@ -40,8 +40,8 @@ var (
 	AOCCacheDirKey = KeyDef{
 		Key:      KeyAOCCacheDir,
 		FlagName: "cache-dir",
-		Description: "The directory the answer cache is kept in; empty for orbit's data directory " +
-			"(~/.local/share/orbit/aoc on Linux)",
+		Description: "The directory the answer cache is kept in, a full path or one starting with ~/; " +
+			"empty for orbit's data directory (~/.local/share/orbit/aoc on Linux)",
 		Default: "",
 		Owner:   aocOwner,
 	}
