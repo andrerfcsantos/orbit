@@ -29,11 +29,12 @@ year's before then. Advent of Code has run since
 2015: from December 1 to 25 until 2024, and to December 12 since 2025. Puzzles
 unlock at midnight US Eastern time.`
 
-const sessionHelp = `The input is your own, so orb downloads it as you: with the session cookie of
-your Advent of Code login. Copy it from your browser, and export it as
-ORBIT_AOC_SESSION, or set aoc.session in your user config file (not in a
-repository's ./.orbit/config, where it could be committed). AOC_SESSION, which
-other Advent of Code tools read, is used when neither is set.`
+const sessionHelp = `The input is your own, so orb downloads it, and sends answers, as you: with
+the session cookie of your Advent of Code login. Copy it from your browser,
+and export it as ORBIT_AOC_SESSION, or set aoc.session in your user config
+file (not in a repository's ./.orbit/config, where it could be committed).
+AOC_SESSION, which other Advent of Code tools read, is used when neither is
+set.`
 
 // baseURL is where inputs are downloaded from. Tests point it at a local server.
 var baseURL = platformaoc.BaseURL
@@ -42,15 +43,16 @@ var baseURL = platformaoc.BaseURL
 func New(provider app.RuntimeProvider, manager *platformconfig.Manager) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "aoc",
-		Short: "Advent of Code: download puzzle inputs",
-		Long: `Advent of Code, from the terminal: download a puzzle's input.
+		Short: "Advent of Code: download puzzle inputs, send answers",
+		Long: `Advent of Code, from the terminal: download a puzzle's input, send answers,
+and see what Advent of Code said of them.
 
 ` + puzzleHelp + `
 
 ` + sessionHelp,
 		Args: func(cmd *cobra.Command, args []string) error {
 			if len(args) > 0 {
-				return exit.Usage(errors.New("unknown command: orb aoc has input"))
+				return exit.Usage(errors.New("unknown command: orb aoc has input, submit and cache"))
 			}
 			return nil
 		},
@@ -59,7 +61,7 @@ func New(provider app.RuntimeProvider, manager *platformconfig.Manager) *cobra.C
 	manager.RegisterKeys(cmd, platformconfig.AOCSessionKey)
 	manager.RegisterPersistentIntFlag(cmd, platformconfig.AOCDayKey)
 	manager.RegisterPersistentIntFlag(cmd, platformconfig.AOCYearKey)
-	cmd.AddCommand(newInput(provider))
+	cmd.AddCommand(newInput(provider), newSubmit(provider, manager), newCache(provider, manager))
 	return cmd
 }
 

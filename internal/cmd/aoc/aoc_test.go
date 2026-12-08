@@ -57,6 +57,12 @@ type result struct {
 // a working directory of its own, never the developer's config files.
 func run(t *testing.T, args ...string) result {
 	t.Helper()
+	return runWithStdin(t, "", args...)
+}
+
+// runWithStdin is run, with stdin.
+func runWithStdin(t *testing.T, stdin string, args ...string) result {
+	t.Helper()
 	t.Chdir(t.TempDir())
 	manager := platformconfig.New("orbit-aoc-test",
 		platformconfig.WithEnvPrefix("ORBIT"),
@@ -86,6 +92,7 @@ func run(t *testing.T, args ...string) result {
 	root.SetOut(&out)
 	root.SetErr(&out)
 	root.SetArgs(args)
+	root.SetIn(strings.NewReader(stdin))
 	err := root.ExecuteContext(ctx)
 	if err != nil {
 		canonical.Add(zap.String("error", err.Error()))

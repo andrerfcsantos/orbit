@@ -4,7 +4,7 @@ Personal tools and automations, in one Go binary: `orb`.
 
 orbit starts with git tooling: running git in every repository beneath a
 directory at once, and tagging releases. It also downloads Advent of Code puzzle
-inputs, and installs and updates Go. Every setting can come from a flag, an
+inputs and sends answers, and installs and updates Go. Every setting can come from a flag, an
 environment variable or a config file, and `orb config` shows and sets them.
 
 ## Install
@@ -42,6 +42,8 @@ orb git clean ~/code/thing -n       # what git clean -ffxd would remove
 orb git release-tag                 # tag and push the next version of this repository
 orb aoc input                       # today's Advent of Code puzzle input
 orb aoc input --day 3 -o input.txt  # day 3 of the latest event, saved to a file
+orb aoc submit 1458 --day 3         # send an answer, see what Advent of Code says of it
+orb aoc cache                       # what the answers sent so far say
 orb go install                      # the latest Go, as the default
 orb go install 1.26                 # the newest Go 1.26: asks if default or standalone
 orb go update                       # bring the default Go to the latest
@@ -96,7 +98,7 @@ history: export its variable or edit the file instead.
 | `log.format` | `--log-format` | `json` | `json` or `console` |
 | `log.stdout` | `--log-stdout` | `false` | Log to stdout instead of the log file |
 | `git.*` | | | See [`git`](#git--git-in-every-repository-beneath-a-directory-at-once) |
-| `aoc.*` | | | See [`aoc`](#aoc--advent-of-code-puzzle-inputs) |
+| `aoc.*` | | | See [`aoc`](#aoc--advent-of-code-puzzle-inputs-and-answers) |
 | `go.*` | | | See [`go`](#go--install-and-update-go) |
 
 ## Tools
@@ -274,13 +276,19 @@ created and pushed.
 `--default`, `--remote` (on `branch delete`), `--dry-run`, `--yes`, `--version` and
 `--aggressive` say what one invocation does, so they are flags alone.
 
-### `aoc` — Advent of Code puzzle inputs
+### `aoc` — Advent of Code puzzle inputs and answers
 
 ```bash
 orb aoc input                           # today's input, while the event runs
 orb aoc input --day 3                   # day 3 of the latest event
 orb aoc input --day 7 --year 2019 > input.txt
 orb aoc input --day 7 -o 2026/day07/input.txt
+orb aoc submit 1458                     # today's puzzle: part 1, or part 2 once part 1 is solved
+orb aoc submit 1458 --day 3 --part 2 --input input.txt
+go run . | orb aoc submit - --day 3     # the answer from stdin
+orb aoc cache                           # every part answered, and what is known of it
+orb aoc cache --day 3                   # every answer sent to day 3
+orb aoc cache clear --day 3
 ```
 
 **`input`** downloads a puzzle's input and prints it, or saves it to the file
@@ -301,8 +309,8 @@ hasn't unlocked yet without asking Advent of Code.
 If your clock runs a little ahead of Advent of Code's, a puzzle can look unlocked
 to orb before the site has it; orb says so when that happens.
 
-Inputs differ for each user, so orb downloads yours with the session cookie of
-your Advent of Code login: copy the `session` cookie from your browser once you're
+Inputs differ for each user, so orb downloads yours, and sends your answers, with
+the session cookie of your Advent of Code login: copy the `session` cookie from your browser once you're
 logged in. Give it in one of these ways, highest precedence first:
 
 1. `ORBIT_AOC_SESSION`
@@ -325,10 +333,73 @@ else `AOC_SESSION`.
 | `aoc.session` | none: `ORBIT_AOC_SESSION`, `AOC_SESSION`, or a config file | none |
 | `aoc.year` | `--year` | `0`: the latest event |
 | `aoc.day` | `--day` | `0`: today's puzzle |
+| `aoc.cache-dir` | `--cache-dir` (on `submit` and `cache`) | empty: orbit's data directory |
 
 `aoc.year` (not `aoc.session`) in a local config file
 (`./.orbit/config/config.yaml`) suits a directory of solutions for one event: `orb aoc input --day 3` there downloads that
-event's day 3, and `orb aoc input` downloads today's puzzle while that event runs. `--output` says what one invocation does, so it is a flag alone.
+event's day 3, and `orb aoc input` downloads today's puzzle while that event runs. `--output`, `--part`,
+`--input`, `--force`, `--json` and `--yes` say what one invocation does, so they are flags alone.
+
+**`submit`** sends an answer to a part of a puzzle, the one `--day` and `--year`
+name, and shows what Advent of Code said: its reply as the site words it, in the
+site's colours and with its links, then what that means. Right, too high, too
+low or wrong, what every answer so far says the right one is above and below,
+and when Advent of Code takes the next answer, as a time of day and how long
+until then. An answer of `-` is read from stdin. `--json` prints all of it as
+one document. The exit code is 0 for the right answer, and 1 for anything else.
+
+`-p`/`--part` is 1 or 2. Without it, it's part 1, or part 2 once part 1 is known
+solved: from a right answer to part 1 or to part 2, or from a reply saying part 1
+is solved already. Once both parts are known solved, part 1's right answer goes
+to part 1, and is reported right again. Part 2 is known solved from a right
+answer, or from a reply saying it's solved already once part 1 is, except on
+an event's last day, whose part 2 opens only once every other star is earned.
+`-i`/`--input` names the file holding the input the answer was worked out
+from. Without it, the input is downloaded again for each answer, so give it when
+you have it. Without `--day`, the answer goes to today's puzzle: just after
+midnight US Eastern, that's the new one, so give `--day` to answer the day
+before. An answer starting with `-` follows `--`: `orb aoc submit -- -12`.
+
+What Advent of Code says of each answer is kept, in a cache keyed by puzzle, part
+and input: users have inputs of their own, with answers of their own, so it
+holds a short hash of each input, never the input itself. Line endings and
+whitespace at the end of the file don't change the hash. An answer the replies
+so far rule out isn't sent:
+
+- one sent before, which was wrong,
+- one no higher than an answer that was too low, or no lower than one that was
+  too high (for answers that are whole numbers),
+- any but the right answer, once it is known; the right answer itself is
+  reported right again, with nothing sent,
+- any to a part known solved elsewhere, whose answer orb doesn't know (Advent
+  of Code said it was answered at the wrong level),
+- any before the wait Advent of Code asked for is over,
+- part 1's right answer, when the part was taken to be part 2 rather than
+  given: it's likelier your program printing part 1's answer again. `--part 2`
+  sends it, and `--force` doesn't.
+
+An event's last day has no puzzle for part 2: once every other star is earned,
+`orb aoc submit --part 2 0` claims its star, as the site's button does.
+
+Advent of Code judges an answer as the text it is, so `05` isn't `5`: only the
+bounds read answers as numbers. It hands out inputs from a pool, so two accounts
+can have the same input, and share what the cache knows of it. If you answer as
+more than one account, give each its own `--cache-dir`.
+
+`--force` sends it anyway, and the reply is kept as any other. The cache is the
+file `answers.json`, in `aoc.cache-dir` (a full path, or one starting with `~/`),
+or in orbit's data directory:
+`~/.local/share/orbit/aoc` on Linux (`$XDG_DATA_HOME/orbit/aoc`),
+`~/Library/Application Support/orbit/data/aoc` on macOS, and
+`%LOCALAPPDATA%\orbit\Data\aoc` on Windows.
+
+**`cache`** lists what is known of each part answered: its right answer, or what
+it is above and below, how many answers were sent, the input they were for, and
+when the next answer is taken. `--day` lists every answer sent to that puzzle,
+with when it was sent and what Advent of Code said. `--year` alone lists that
+year's. `--json` prints the cache as a script would read it. **`cache clear`**
+forgets the parts `--day` and `--year` select, or everything with neither,
+after asking; `-y`/`--yes` doesn't ask, and is needed without a terminal.
 
 ### `go` — install and update Go
 
