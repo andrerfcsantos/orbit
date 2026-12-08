@@ -378,6 +378,9 @@ so far rule out isn't sent:
   given: it's likelier your program printing part 1's answer again. `--part 2`
   sends it, and `--force` doesn't.
 
+An event's last day has no puzzle for part 2: once every other star is earned,
+`orb aoc submit --part 2 0` claims its star, as the site's button does.
+
 Advent of Code judges an answer as the text it is, so `05` isn't `5`: only the
 bounds read answers as numbers. It hands out inputs from a pool, so two accounts
 can have the same input, and share what the cache knows of it. If you answer as

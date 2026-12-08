@@ -161,6 +161,10 @@ func refusal(b *strings.Builder, p palette, sub appaoc.Submission) {
 	case core.PartOneAnswer:
 		fmt.Fprintf(b, "%s Not sent: %s is the right answer to part 1%s. If it is part 2's too, give --part 2.\n",
 			p.wrong.Render("✗"), p.star.Render(because), when)
+		if sub.Puzzle.Day == core.Days(sub.Puzzle.Year) {
+			fmt.Fprintf(b, "  On an event's last day, part 2 has no puzzle: once every other star is earned, "+
+				"orb aoc submit --part 2 0 claims it.\n")
+		}
 	}
 }
 

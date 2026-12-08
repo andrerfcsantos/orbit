@@ -102,7 +102,7 @@ var numberWords = map[string]int{
 // ReadReply makes out what an article in reply to an answer says.
 func ReadReply(article Article) Reply {
 	text := strings.Join(strings.Fields(article.Text()), " ")
-	lower := strings.ToLower(text)
+	lower := strings.ReplaceAll(strings.ToLower(text), "’", "'")
 	reply := Reply{Verdict: Unknown, Article: article}
 	switch {
 	// The last star of an event is met with congratulations instead.

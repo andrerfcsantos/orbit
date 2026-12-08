@@ -189,3 +189,30 @@ func TestForgetRemovesWhatTheFilterSelects(t *testing.T) {
 		t.Fatalf("Forget(everything) = %+v, %v", f, err)
 	}
 }
+
+// flakyCache reads once, then fails.
+type flakyCache struct {
+	memCache
+	loads int
+}
+
+func (f *flakyCache) Load() (core.Cache, error) {
+	f.loads++
+	if f.loads > 1 {
+		return core.Cache{}, errors.New("gone")
+	}
+	return f.cache, nil
+}
+
+func TestSubmitReadsTheReplyAgainstTheCacheItHadWhenItCantReadItAgain(t *testing.T) {
+	now := time.Date(2026, time.December, 2, 12, 0, 0, 0, time.UTC)
+	input := []byte("x")
+	cache := &flakyCache{}
+	cache.cache.Record(core.Key{Year: 2026, Day: 2, Part: 1, Input: core.InputID(input)}, "1", core.Reply{Verdict: core.Right}, now)
+	service := Service{Answers: &fakeAnswers{replies: []string{"You don't seem to be solving the right level.  Did you already complete it?"}},
+		Cache: cache, Now: func() time.Time { return now }}
+	sub, err := service.Submit(context.Background(), Answer{Day: 2, Answer: "2", Input: input})
+	if err != nil || sub.Unsaved == nil || sub.Part != 2 || !sub.Entry.Solved {
+		t.Fatalf("Submit() = %+v, %v; want part 2 taken as solved, unsaved", sub, err)
+	}
+}

@@ -56,6 +56,9 @@ input is downloaded again for each answer, so give it when you have it.
 Without --day, the answer is to today's puzzle: just after midnight US Eastern,
 that is the new one, so give --day to answer the day before.
 
+An event's last day has no puzzle for part 2: once every other star is earned,
+orb aoc submit --part 2 0 claims its star, as the site's button does.
+
 ` + cacheHelp + `
 
 ` + puzzleHelp + `

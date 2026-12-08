@@ -123,11 +123,15 @@ func (s Service) Submit(ctx context.Context, a Answer) (Submission, error) {
 	logging.Summarize(ctx, fmt.Sprintf("sent an answer to %s, part %d: %s", puzzle, sub.Part, reply.Verdict))
 
 	// Read again: what changed while the answer was out is kept.
-	if cache, err = s.Cache.Load(); err != nil {
+	fresh, err := s.Cache.Load()
+	if err != nil {
+		// What was read before the answer went out still says what the reply
+		// means, though it can't be saved.
 		sub.Unsaved = err
-		sub.Entry.Record(answer, reply, s.now())
+		sub.Entry = cache.Record(key, answer, reply, s.now())
 		return sub, nil
 	}
+	cache = fresh
 	sub.Entry = cache.Record(key, answer, reply, s.now())
 	if err := s.Cache.Save(cache); err != nil {
 		sub.Unsaved = err
